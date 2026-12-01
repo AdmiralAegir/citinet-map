@@ -8,7 +8,7 @@
 <meta property="og:title" content="CitiNet // NYC Zone Map">
 <meta property="og:description" content="New York, 2076. Nine zones, indexed for public access.">
 <meta property="og:type" content="website">
-<meta property="og:image" content="https://admiralaegir.github.io/citinet-map/preview.png">
+<meta property="og:image" content="https://YOUR-GITHUB-NAME.github.io/citinet-map/preview.png">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#040912">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' fill='%23040912'/%3E%3Cpath d='M4 12 12 4 20 12 12 20Z' fill='none' stroke='%235ac9e6' stroke-width='1.6'/%3E%3Ccircle cx='12' cy='12' r='3' fill='%23ff3fa4'/%3E%3C/svg%3E">
@@ -161,6 +161,7 @@ h2.glitch{animation:glitch .42s steps(2,end) 1}
 /* boot */
 .boot{position:absolute;inset:0;z-index:20;background:#03070e;display:flex;align-items:center;justify-content:center;font-family:var(--mono);color:var(--chrome);cursor:pointer;transition:opacity .35s}
 .boot.out{opacity:0;pointer-events:none}
+.boot[hidden]{display:none}
 .boot pre{margin:0;font-family:inherit;font-size:12.5px;line-height:1.7;letter-spacing:.12em;min-width:300px}
 .boot pre span{opacity:0}
 .boot pre span.on{opacity:1}
@@ -654,8 +655,9 @@ function applyFx(){
 /* ---------- boot ---------- */
 (function boot(){
   let seen=false;try{seen=sessionStorage.getItem('cn-boot')==='1';sessionStorage.setItem('cn-boot','1');}catch(_){}
-  if(seen||reduceMotion)return;
-  const el=$('boot'),log=$('bootlog');el.hidden=false;
+  const el=$('boot'),log=$('bootlog');
+  if(seen||reduceMotion){el.remove();return;}
+  el.hidden=false;
   const lines=['CITINET PUBLIC NODE // NYC','ESTABLISHING UPLINK ........ <em>OK</em>','CROWNKEY HANDSHAKE ......... <em>TIER-3</em>',`ZONE LAYER ................ <em>${distIds.length} ZONES</em>`,`PUBLIC RECORDS ............ <em>${D.places.length} LISTED</em>`,'<span class="bar" id="bootbar"></span>'];
   log.innerHTML=lines.map(l=>`<span>${l}</span>`).join('\n');
   const spans=log.querySelectorAll('span:not(.bar)');let i=0;
