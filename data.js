@@ -1,0 +1,1372 @@
+/* =====================================================================
+   CITINET // NYC ZONE MAP — CONTENT FILE
+   Everything players can see lives here. It is PUBLIC: never put GM secrets in it.
+
+   AFTER A SESSION: don't edit this file by hand. Add sessions/S<number>.json
+   (see sessions/README.md) and GitHub updates this file for you.
+
+   HOW TO EDIT BY HAND (on GitHub: open this file, click the pencil, commit):
+   - Add a place: copy one block in places, give it a new unique id, and paste
+     its coordinates from Google Maps (right-click a spot > the numbers at the top
+     are lat, lon).
+   - Mark something new after a session: set "isNew": true (and old ones back to false).
+   - Rumors (street tags) are fuzzy circles: radius is in meters (150 = a couple of blocks).
+   - neighborhoods are the small grey area names that appear when you zoom in.
+   - Update STAMP below after each session.
+   - type options: civic, media, corp, market, club, bar, food, landmark, sanctuary,
+     clinic, street, retail, industrial, business, workshop, ripperdoc, courier,
+     harbor, transit, residential, shop, water
+   ===================================================================== */
+window.CITINET = {
+  stamp: "UPDATED AFTER SESSION 10",
+  districts: {
+  "ledger": {
+    "label": [
+      -74.0085,
+      40.7078
+    ],
+    "name": "The Ledger",
+    "code": "ZN-05",
+    "color": "#efe3c2",
+    "notion": "https://www.notion.so/425a3e587195817d9eb3f6fdbee2862e",
+    "tag": "The city keeps its paper here.",
+    "text": "Courts, Records Hall and the finance canyon at the island's tip. Office hours rule: by nine at night the towers are lit and the streets are empty.",
+    "street": "Watch the soup carts. Short line Friday, something sealed lands Monday.",
+    "pattern": "dots"
+  },
+  "neonward": {
+    "label": [
+      -73.9838,
+      40.7222
+    ],
+    "name": "Neon Ward",
+    "code": "ZN-01",
+    "color": "#ff4fa3",
+    "notion": "https://www.notion.so/425a3e587195811d916dda8822430558",
+    "tag": "The neighborhood the cameras love.",
+    "text": "Chinatown, Japantown and the Strip: markets under the tracks, shrine light, clubs that run until the second sunset. Loud, crowded, and harder to change than it looks.",
+    "street": "Second sunset skipped a block on the Strip last Tuesday. Skipped it.",
+    "pattern": "none"
+  },
+  "velvet": {
+    "label": [
+      -74.0062,
+      40.7392
+    ],
+    "name": "Velvet Quarter",
+    "code": "ZN-02",
+    "color": "#9b6dff",
+    "notion": "https://www.notion.so/425a3e5871958100b802c252893c375c",
+    "tag": "Where taste is a jurisdiction.",
+    "text": "The old west side: galleries, townhouse salons, lounges with frosted doors. Every room opens onto a better room, if somebody invites you.",
+    "street": "Pearl's will seat anyone who knows the knock.",
+    "pattern": "hatch"
+  },
+  "crownspine": {
+    "label": [
+      -73.979,
+      40.77
+    ],
+    "name": "Crownspine",
+    "code": "ZN-04",
+    "color": "#4fd1e8",
+    "notion": "https://www.notion.so/425a3e5871958146a229d8782ee2be29",
+    "tag": "Premium life, conditionally.",
+    "text": "Midtown's towers and the quiet blocks above them. Service plazas, trauma rooftops and gated addresses. Your CrownKey decides which doors open.",
+    "street": "If your pass dies, get to the glass garden. They can't scan you there.",
+    "pattern": "none"
+  },
+  "northwall": {
+    "name": "Northwall",
+    "code": "ZN-07",
+    "color": "#ff8a4c",
+    "notion": "https://www.notion.so/425a3e58719581bb9cbcdc3a0c5d6acf",
+    "tag": "It noticed you before you noticed it.",
+    "text": "Row blocks along the flood wall the neighbors finished themselves. Murals, lookouts, church kitchens. Cheap rent, slow ambulances, long memories.",
+    "street": "Volt's lantern route changed this year. Ended a block early.",
+    "pattern": "hatch"
+  },
+  "scrapwick": {
+    "label": [
+      -73.906,
+      40.735
+    ],
+    "name": "Scrapwick",
+    "code": "ZN-06",
+    "color": "#a6d65a",
+    "notion": "https://www.notion.so/425a3e58719581fd8c16f726902587fd",
+    "tag": "Everything here used to be something else.",
+    "text": "Salvage yards, workshop rows and a dead elevated expressway that comes alive on race nights. The best mechanics in the city, and the loosest questions.",
+    "street": "The city's re-tendering the transit maintenance contract. Scrapwick's not even on the list. Again.",
+    "pattern": "dots"
+  },
+  "harborline": {
+    "label": [
+      -74.006,
+      40.6705
+    ],
+    "name": "Harborline",
+    "code": "ZN-08",
+    "color": "#5b8cff",
+    "notion": "https://www.notion.so/425a3e58719581cf805bdd908dbcb2b0",
+    "tag": "The district that owns the clock.",
+    "text": "Piers, bonded yards and the courier hub on the Brooklyn waterfront. The union runs the cranes, the riders run the packages, and everyone keeps their word.",
+    "street": "The Commodore bit a Crown liaison last Tuesday. Drew blood. Ferry crew gave the bird a fish.",
+    "pattern": "hatch"
+  },
+  "grid": {
+    "name": "The Grid",
+    "code": "ZN-03",
+    "color": "#dcb95a",
+    "notion": "https://www.notion.so/425a3e587195812ba31ae348b2761bc6",
+    "tag": "Where the city actually lives.",
+    "text": "Megablocks, transfer stations and clinics across inland Brooklyn and Queens. Rosters, rotations and corridor ledgers keep eight million people moving.",
+    "street": "The new gates read your teeth. Smile at the array and it waves you through.",
+    "pattern": "none"
+  },
+  "verge": {
+    "name": "The Verge",
+    "code": "ZN-09",
+    "color": "#3fd6b6",
+    "notion": "https://www.notion.so/425a3e58719581a88e0eecb4bf624be1",
+    "tag": "The city's edge of record.",
+    "text": "Staten Island's far shore and the drowned edge of Jamaica Bay. Boat families, salvage lines and lantern-lit piers. The water decides the day.",
+    "street": "Count the bells in fog. If you get nine, you counted somebody's church.",
+    "pattern": "dots"
+  }
+},
+  places: [
+  {
+    "id": "civic-steps",
+    "name": "Civic Steps",
+    "district": "ledger",
+    "area": "Civic Steps",
+    "type": "civic",
+    "lat": 40.7142,
+    "lon": -74.0018,
+    "tag": "The city's public stage.",
+    "text": "Marble stairs worn into shallow bowls by three generations of press conferences. A CrownKey Phase 2 checkpoint now screens entry to the district.",
+    "known": true,
+    "isNew": false
+  },
+  {
+    "id": "court-spine",
+    "name": "The Court Spine",
+    "district": "ledger",
+    "area": "The Court Spine",
+    "type": "civic",
+    "lat": 40.717,
+    "lon": -74.0012,
+    "tag": "Courthouses old and new.",
+    "text": "The judgment corridor: courts, chambers, the DA's offices and the paper rivers running between them.",
+    "known": false,
+    "isNew": false
+  },
+  {
+    "id": "lr-aux",
+    "name": "LR-AUX Intake",
+    "district": "ledger",
+    "area": "The Court Spine",
+    "type": "civic",
+    "lat": 40.7177,
+    "lon": -74.0038,
+    "tag": "Auxiliary review, public counter.",
+    "text": "An intake office inside the Court Spine. Walk-ins 08:00–22:00, no appointment needed. Bring your notice.",
+    "known": true,
+    "isNew": false
+  },
+  {
+    "id": "records-hall",
+    "name": "Records Hall",
+    "district": "ledger",
+    "area": "Court Spine",
+    "type": "civic",
+    "lat": 40.7128,
+    "lon": -74.0045,
+    "tag": "The city's paper memory.",
+    "text": "Deeds, dockets, permits and seals, kept by clerical families who have held the same counters for generations.",
+    "known": true,
+    "isNew": false
+  },
+  {
+    "id": "press-pen",
+    "name": "Press Pen",
+    "district": "ledger",
+    "area": "Civic Steps",
+    "type": "media",
+    "lat": 40.7122,
+    "lon": -74.0072,
+    "tag": "Where access journalism queues.",
+    "text": "Credential checks, camera positions and the daily choreography of who gets to ask the question.",
+    "known": false,
+    "isNew": false
+  },
+  {
+    "id": "canyon",
+    "name": "The Canyon",
+    "district": "ledger",
+    "area": "The Canyon",
+    "type": "corp",
+    "lat": 40.7066,
+    "lon": -74.0098,
+    "tag": "Finance glass over pale stone.",
+    "text": "The towers where the city's money is argued over, anchored at street level by cart lines and notary rows.",
+    "known": false,
+    "isNew": false
+  },
+  {
+    "id": "perrin",
+    "name": "Perrin & Daughters, Stationers",
+    "district": "ledger",
+    "area": "Court Spine flank",
+    "type": "sanctuary",
+    "lat": 40.715,
+    "lon": -74.0058,
+    "tag": "Pens, paper, and a chair.",
+    "text": "A stationer on the Court Spine's flank. Clerks come for the pens and stay because nobody hurries you here.",
+    "known": false,
+    "isNew": false
+  },
+  {
+    "id": "st-agatha",
+    "name": "Saint Agatha's Mercy Chapel",
+    "district": "ledger",
+    "area": "The fringe",
+    "type": "landmark",
+    "lat": 40.718,
+    "lon": -74.0082,
+    "tag": "A working chapel on the worn edge.",
+    "text": "Candles, pews and a soup line on Thursdays, on the district's northern fringe.",
+    "known": true,
+    "isNew": false
+  },
+  {
+    "id": "lantern-market",
+    "name": "The Lantern Market & Tinkers' Alley",
+    "district": "neonward",
+    "area": "Chinatown",
+    "type": "market",
+    "lat": 40.7184,
+    "lon": -73.9962,
+    "tag": "Best cheap food in the city.",
+    "text": "A hundred stalls by day. After dark the under-track annex opens: bulbs on scavenged fiber, noodle steam, hacked gear.",
+    "known": false,
+    "isNew": false
+  },
+  {
+    "id": "mosaic-row",
+    "name": "Mosaic Row",
+    "district": "neonward",
+    "area": "Chinatown–Japantown seam",
+    "type": "market",
+    "lat": 40.7222,
+    "lon": -73.9925,
+    "tag": "Twenty stalls of everything.",
+    "text": "Lanterns, holographic fish floats, street chefs and talismans that are also hardware. A fixer with a folded umbrella keeps the Japantown corner.",
+    "known": false,
+    "isNew": false
+  },
+  {
+    "id": "house-of-vanta",
+    "name": "House of Vanta",
+    "district": "neonward",
+    "area": "The Strip",
+    "type": "club",
+    "lat": 40.7244,
+    "lon": -73.9908,
+    "tag": "Nightlife as congregation.",
+    "text": "A cathedral of a venue on the Strip. The bass reaches you through the floor before you hear it. Tonight: VANTA Night.",
+    "known": false,
+    "isNew": true
+  },
+  {
+    "id": "shrine-row",
+    "name": "Shrine Row",
+    "district": "neonward",
+    "area": "The Strip, dark end",
+    "type": "landmark",
+    "lat": 40.7236,
+    "lon": -73.9852,
+    "tag": "Where the second sunset stops.",
+    "text": "Real flame, prayer tags and thirty years of recorded voices. Nobody touches Shrine Row.",
+    "known": false,
+    "isNew": false
+  },
+  {
+    "id": "data-kiosk",
+    "name": "Data Kiosk Plaza",
+    "district": "neonward",
+    "area": "The Strip seam",
+    "type": "media",
+    "lat": 40.7306,
+    "lon": -73.9893,
+    "tag": "OmniFeed at street level.",
+    "text": "Public CitiNet terminals, AR overlay anchors and broadcast towers dressed as civic furniture.",
+    "known": false,
+    "isNew": false
+  },
+  {
+    "id": "bytebites",
+    "name": "ByteBites",
+    "district": "neonward",
+    "area": "Junction 8",
+    "type": "food",
+    "lat": 40.7262,
+    "lon": -73.9897,
+    "tag": "Feeds every courier in the city.",
+    "text": "A street cart with synthetic-protein specials and an animated menu. Auntie Binh runs a tab for riders on bad weeks.",
+    "known": false,
+    "isNew": false
+  },
+  {
+    "id": "rafes-bar",
+    "name": "Rafe's Bar",
+    "district": "neonward",
+    "area": "Japantown",
+    "type": "bar",
+    "lat": 40.7287,
+    "lon": -73.9872,
+    "tag": "Amber light, corners built for talking.",
+    "text": "Old access passes framed behind the bar. Rafe pours, listens and never writes anything down.",
+    "known": true,
+    "isNew": false
+  },
+  {
+    "id": "displacement-site",
+    "name": "Construction Site, Japantown",
+    "district": "neonward",
+    "area": "Japantown",
+    "type": "landmark",
+    "lat": 40.7274,
+    "lon": -73.9846,
+    "tag": "Permit posted. Work ongoing.",
+    "text": "A construction hoarding printed with a photo of the street it replaced. CrownKey redevelopment permit on file.",
+    "known": true,
+    "isNew": false
+  },
+  {
+    "id": "kissaten",
+    "name": "Kissaten Tsubaki",
+    "district": "neonward",
+    "area": "Japantown",
+    "type": "sanctuary",
+    "lat": 40.7297,
+    "lon": -73.9905,
+    "tag": "Eleven seats. One cup at a time.",
+    "text": "An old coffee room run by Mr. Ohta. The prices are wrong in your favor and nobody is in a hurry.",
+    "known": false,
+    "isNew": false
+  },
+  {
+    "id": "gallery-mile",
+    "name": "Gallery Mile",
+    "district": "velvet",
+    "area": "Gallery Mile",
+    "type": "landmark",
+    "lat": 40.7482,
+    "lon": -74.0045,
+    "tag": "Art as social filtration.",
+    "text": "Openings run like markets. Who attends is the Quarter's public ledger.",
+    "known": false,
+    "isNew": false
+  },
+  {
+    "id": "sapphire",
+    "name": "Sapphire Lounge",
+    "district": "velvet",
+    "area": "Gallery Mile",
+    "type": "club",
+    "lat": 40.7441,
+    "lon": -74.0038,
+    "tag": "The soft entrance.",
+    "text": "Walk-ins admitted at standard tier. Superb cocktails. The one room in the Quarter you can simply walk into.",
+    "known": false,
+    "isNew": false
+  },
+  {
+    "id": "quarter-houses",
+    "name": "The Quarter Houses",
+    "district": "velvet",
+    "area": "Townhouse row",
+    "type": "club",
+    "lat": 40.7352,
+    "lon": -74.0042,
+    "tag": "Townhouse salons, members only.",
+    "text": "Private townhouses run as membership clubs, each with its own century of habit. Invitation required.",
+    "known": false,
+    "isNew": false
+  },
+  {
+    "id": "eidolon",
+    "name": "Eidolon Clinic",
+    "district": "velvet",
+    "area": "Mirror Clinic Strip",
+    "type": "clinic",
+    "lat": 40.7418,
+    "lon": -73.9963,
+    "tag": "Boutique wellness.",
+    "text": "Pale walls, indirect light, a receptionist who remembers you. Aesthetic and restorative care by appointment.",
+    "known": false,
+    "isNew": false
+  },
+  {
+    "id": "blackstairs",
+    "name": "Blackstairs",
+    "district": "velvet",
+    "area": "Blackstairs",
+    "type": "street",
+    "lat": 40.7372,
+    "lon": -73.9978,
+    "tag": "The Quarter's second nation.",
+    "text": "Dormitories, laundries, uniform exchanges. At dawn the staff walk home this way.",
+    "known": false,
+    "isNew": false
+  },
+  {
+    "id": "pearls",
+    "name": "Pearl's",
+    "district": "velvet",
+    "area": "Blackstairs",
+    "type": "sanctuary",
+    "lat": 40.7377,
+    "lon": -73.9989,
+    "tag": "Staff refuge.",
+    "text": "A small room below the glamour where the Quarter's staff eat. Nobody is sorted here.",
+    "known": false,
+    "isNew": false
+  },
+  {
+    "id": "el-coffee",
+    "name": "Coffee Counter Under the El",
+    "district": "velvet",
+    "area": "Chelsea",
+    "type": "food",
+    "lat": 40.7456,
+    "lon": -74.003,
+    "tag": "9th Avenue, under the tracks.",
+    "text": "A standing counter beneath the el. Good coffee, train noise every four minutes.",
+    "known": false,
+    "isNew": true
+  },
+  {
+    "id": "madame-sefs",
+    "name": "Madame Sef's",
+    "district": "velvet",
+    "area": "West Village",
+    "type": "club",
+    "lat": 40.733,
+    "lon": -74.0003,
+    "tag": "The house that stayed her own.",
+    "text": "An independent members' club and the city's proudest holdout. Live music on Thursdays.",
+    "known": true,
+    "isNew": false
+  },
+  {
+    "id": "club-dawn",
+    "name": "Club Dawn",
+    "district": "crownspine",
+    "area": "Chrysler Building",
+    "type": "club",
+    "lat": 40.7516,
+    "lon": -73.9755,
+    "tag": "Chrysler Building.",
+    "text": "A members' club high in the Chrysler Building. Dress well. Discretion is the house rule.",
+    "known": true,
+    "isNew": false
+  },
+  {
+    "id": "crowngate",
+    "name": "CrownGate Service Plaza",
+    "district": "crownspine",
+    "area": "The Spine Proper",
+    "type": "corp",
+    "lat": 40.7562,
+    "lon": -73.9802,
+    "tag": "The front desk of conditional life.",
+    "text": "Frosted-glass counters, soft chimes, hydration stations. CrownKey services for residents and visitors.",
+    "known": false,
+    "isNew": false
+  },
+  {
+    "id": "winter-garden",
+    "name": "The Winter Garden",
+    "district": "crownspine",
+    "area": "The Spine Proper",
+    "type": "sanctuary",
+    "lat": 40.7537,
+    "lon": -73.9838,
+    "tag": "Glass, koi and quiet.",
+    "text": "A public garden at the base of the Spine. Benches, warm air, nobody asks why you're here.",
+    "known": false,
+    "isNew": false
+  },
+  {
+    "id": "platinum-walk",
+    "name": "Platinum Walk",
+    "district": "crownspine",
+    "area": "Platinum Walk",
+    "type": "retail",
+    "lat": 40.7627,
+    "lon": -73.9738,
+    "tag": "Safety, as an aesthetic.",
+    "text": "Prestige retail, executive wellness and curated dining.",
+    "known": false,
+    "isNew": false
+  },
+  {
+    "id": "service-veins",
+    "name": "Service Veins",
+    "district": "crownspine",
+    "area": "Service Veins",
+    "type": "street",
+    "lat": 40.759,
+    "lon": -73.9895,
+    "tag": "Where the Spine's workers live their day.",
+    "text": "Clinic corridors, badge cafeterias and freight concourses under and behind the towers.",
+    "known": false,
+    "isNew": false
+  },
+  {
+    "id": "lifeline",
+    "name": "LifeLine Rooftop",
+    "district": "crownspine",
+    "area": "Trauma Row",
+    "type": "clinic",
+    "lat": 40.7648,
+    "lon": -73.956,
+    "tag": "Trauma Team NYC landing zone.",
+    "text": "Red strobes, wind and contracts. Subscribers only.",
+    "known": false,
+    "isNew": false
+  },
+  {
+    "id": "enclaves",
+    "name": "The Enclaves",
+    "district": "crownspine",
+    "area": "The Enclaves",
+    "type": "corp",
+    "lat": 40.7725,
+    "lon": -73.961,
+    "tag": "Addresses with their own law.",
+    "text": "Zyrex Heights, Arasaka Plaza and the sealed residences. Gated. Residents and appointments only.",
+    "known": false,
+    "isNew": false
+  },
+  {
+    "id": "wall-line",
+    "name": "The Wall Line",
+    "district": "northwall",
+    "area": "The Wall Line",
+    "type": "landmark",
+    "lat": 40.81,
+    "lon": -73.9255,
+    "tag": "The wall the neighbors built.",
+    "text": "Generations of murals, corner memorials, reinforced stoops. The block will know your plates before you park.",
+    "known": false,
+    "isNew": false
+  },
+  {
+    "id": "soup-circuit",
+    "name": "The Soup Circuit",
+    "district": "northwall",
+    "area": "Saint Avenue",
+    "type": "food",
+    "lat": 40.8152,
+    "lon": -73.9222,
+    "tag": "Feeds, treats, organizes.",
+    "text": "A church-hall kitchen on Saint Avenue. Meals, med benches and a chalk menu board worth reading.",
+    "known": false,
+    "isNew": false
+  },
+  {
+    "id": "long-table",
+    "name": "The Long Table",
+    "district": "northwall",
+    "area": "Saint Avenue",
+    "type": "sanctuary",
+    "lat": 40.8126,
+    "lon": -73.9182,
+    "tag": "Sunday. The Avenue. Everybody eats.",
+    "text": "After services, a street-length table down Saint Avenue. Anyone may sit.",
+    "known": false,
+    "isNew": false
+  },
+  {
+    "id": "substation-9",
+    "name": "Substation 9",
+    "district": "northwall",
+    "area": "The Commons",
+    "type": "industrial",
+    "lat": 40.8183,
+    "lon": -73.9148,
+    "tag": "Northwall's own power.",
+    "text": "A hand-restored substation. When the grid drops, the lights come back here first.",
+    "known": false,
+    "isNew": false
+  },
+  {
+    "id": "dees-radio-cars",
+    "name": "Dee's Radio Cars",
+    "district": "northwall",
+    "area": "The Wall Line",
+    "type": "business",
+    "lat": 40.8085,
+    "lon": -73.9198,
+    "tag": "Call the base. Car's on its way.",
+    "text": "A corner garage on the Wall Line with a radio mast on the roof. Nine cars, twenty-six years, open all night.",
+    "known": true,
+    "isNew": false
+  },
+  {
+    "id": "overgrid",
+    "name": "The Overgrid",
+    "district": "scrapwick",
+    "area": "The Overgrid",
+    "type": "landmark",
+    "lat": 40.7362,
+    "lon": -73.9148,
+    "tag": "Six miles of dead expressway.",
+    "text": "A closed elevated highway looping the district. Officially decommissioned.",
+    "known": true,
+    "isNew": false
+  },
+  {
+    "id": "sues-garage",
+    "name": "Sue's Garage",
+    "district": "scrapwick",
+    "area": "Ironworks Row",
+    "type": "workshop",
+    "lat": 40.739,
+    "lon": -73.9331,
+    "tag": "The best hands on the circuit.",
+    "text": "A three-bay shop on Ironworks Row. The radio is always half a station off.",
+    "known": true,
+    "isNew": false
+  },
+  {
+    "id": "vexler",
+    "name": "Vexler's Workshop",
+    "district": "scrapwick",
+    "area": "Ironworks Row",
+    "type": "ripperdoc",
+    "lat": 40.7395,
+    "lon": -73.9318,
+    "tag": "No sign. Look for the eye.",
+    "text": "A narrow front on Ironworks Row, two doors from Sue's. A cybereye in a jar of gel watches you from the window.",
+    "known": true,
+    "isNew": false
+  },
+  {
+    "id": "jules-bench",
+    "name": "Jules's Bench",
+    "district": "scrapwick",
+    "area": "Ironworks Row",
+    "type": "workshop",
+    "lat": 40.7384,
+    "lon": -73.9346,
+    "tag": "Tuning, three doors from Sue's.",
+    "text": "Jules Varga's bench seat. Something under a dust sheet in the back.",
+    "known": true,
+    "isNew": false
+  },
+  {
+    "id": "yards",
+    "name": "The Yards",
+    "district": "scrapwick",
+    "area": "The Yards",
+    "type": "industrial",
+    "lat": 40.7282,
+    "lon": -73.9402,
+    "tag": "Where salvage gets judged.",
+    "text": "Crane rows, sorted mountains and a wet-gate where things come up river-cold.",
+    "known": false,
+    "isNew": false
+  },
+  {
+    "id": "thermos",
+    "name": "The Thermos",
+    "district": "scrapwick",
+    "area": "The Yards",
+    "type": "sanctuary",
+    "lat": 40.7294,
+    "lon": -73.9378,
+    "tag": "Coffee at the Yards' gate.",
+    "text": "A hut with an urn that's never empty. Everyone waiting on a weigh-in ends up here.",
+    "known": false,
+    "isNew": false
+  },
+  {
+    "id": "orchid-hq",
+    "name": "Orchid Biolabs HQ",
+    "district": "scrapwick",
+    "area": "Long Island City",
+    "type": "corp",
+    "lat": 40.7472,
+    "lon": -73.9428,
+    "tag": "An antiseptic skyrise.",
+    "text": "Orchid's tower on the Long Island City skyline. Visitors by appointment.",
+    "known": true,
+    "isNew": false
+  },
+  {
+    "id": "afterimage",
+    "name": "Afterimage Dispatch Hub",
+    "district": "harborline",
+    "area": "Bonded Yard 9",
+    "type": "courier",
+    "lat": 40.695,
+    "lon": -73.996,
+    "tag": "Bonded Yard 9.",
+    "text": "Route boards, cipher lockers and riders asleep on their bikes between runs.",
+    "known": true,
+    "isNew": false
+  },
+  {
+    "id": "slipbar",
+    "name": "Slipbar Row",
+    "district": "harborline",
+    "area": "The Line",
+    "type": "bar",
+    "lat": 40.6872,
+    "lon": -74.0,
+    "tag": "Where the harbor drinks.",
+    "text": "A row of shift-change bars where dock business gets settled. Engagements happen at the harbor rail.",
+    "known": false,
+    "isNew": false
+  },
+  {
+    "id": "chowder-line",
+    "name": "The Chowder Line",
+    "district": "harborline",
+    "area": "Fish Exchange",
+    "type": "sanctuary",
+    "lat": 40.6838,
+    "lon": -74.004,
+    "tag": "Dawn at the Fish Exchange.",
+    "text": "A ladle, a bowl, a spoon. Night crews eat first.",
+    "known": false,
+    "isNew": false
+  },
+  {
+    "id": "redline-wharf",
+    "name": "Redline Wharf",
+    "district": "harborline",
+    "area": "The Line",
+    "type": "harbor",
+    "lat": 40.6763,
+    "lon": -74.0102,
+    "tag": "The union's home pier.",
+    "text": "Cranes working all night and the hiring hall board. One hall or nothing.",
+    "known": false,
+    "isNew": false
+  },
+  {
+    "id": "iron-dragon-yard",
+    "name": "Iron Dragon Yard",
+    "district": "harborline",
+    "area": "The Line, old end",
+    "type": "harbor",
+    "lat": 40.6498,
+    "lon": -74.015,
+    "tag": "Towers and wharf at the Line's old end.",
+    "text": "The harbor's oldest power still holds ground here, with ceremony.",
+    "known": false,
+    "isNew": false
+  },
+  {
+    "id": "transfer-junction",
+    "name": "Transfer Junction",
+    "district": "grid",
+    "area": "Transfer Junction",
+    "type": "transit",
+    "lat": 40.6785,
+    "lon": -73.9045,
+    "tag": "The Grid's pulse.",
+    "text": "The interchange where the district rotates, twice a day, at crush volume. Mind the new gate arrays.",
+    "known": false,
+    "isNew": false
+  },
+  {
+    "id": "complexes",
+    "name": "The Complexes",
+    "district": "grid",
+    "area": "The Complexes",
+    "type": "residential",
+    "lat": 40.665,
+    "lon": -73.9102,
+    "tag": "Megablocks, studio to two-bed.",
+    "text": "Stacked studios, shared corridors, courtyard markets on Saturdays. Waitlists measured in years.",
+    "known": true,
+    "isNew": false
+  },
+  {
+    "id": "community-board",
+    "name": "Community Board Room",
+    "district": "grid",
+    "area": "Service Plaza",
+    "type": "civic",
+    "lat": 40.6702,
+    "lon": -73.9252,
+    "tag": "Folding chairs, urn coffee.",
+    "text": "Where the Grid fights its paperwork hand to hand: appeals, filings, eligibility.",
+    "known": false,
+    "isNew": false
+  },
+  {
+    "id": "gridline",
+    "name": "The Gridline",
+    "district": "grid",
+    "area": "The Gridline",
+    "type": "workshop",
+    "lat": 40.6698,
+    "lon": -73.9398,
+    "tag": "Where the Grid repairs itself.",
+    "text": "Honest fixes and parts stalls along the workshop seam.",
+    "known": false,
+    "isNew": false
+  },
+  {
+    "id": "rudys",
+    "name": "Rudy's Coffee & Cake",
+    "district": "grid",
+    "area": "The Gridline",
+    "type": "food",
+    "lat": 40.6706,
+    "lon": -73.9416,
+    "tag": "Formica and cake.",
+    "text": "A coffee shop on the Gridline seam. Nobody seems to buy the cakes.",
+    "known": true,
+    "isNew": false
+  },
+  {
+    "id": "chisel",
+    "name": "Chisel's Pawn Cathedral",
+    "district": "grid",
+    "area": "The Gridline",
+    "type": "shop",
+    "lat": 40.6713,
+    "lon": -73.9442,
+    "tag": "Pawn, under stained glass.",
+    "text": "A pawnshop at the seam's end, lit through salvaged church windows. Loans available.",
+    "known": false,
+    "isNew": false
+  },
+  {
+    "id": "clinic-row",
+    "name": "Clinic Row",
+    "district": "grid",
+    "area": "Clinic Row",
+    "type": "street",
+    "lat": 40.651,
+    "lon": -73.952,
+    "tag": "Medicine at every altitude.",
+    "text": "Half a kilometer of clinics, from corporate dosing windows to free clinics, north to south.",
+    "known": true,
+    "isNew": false
+  },
+  {
+    "id": "orchid-window",
+    "name": "Orchid Dosing Window",
+    "district": "grid",
+    "area": "Clinic Row",
+    "type": "clinic",
+    "lat": 40.6542,
+    "lon": -73.95,
+    "tag": "Clinic Row, north end.",
+    "text": "Corporate and clean. The morning queue is half the neighborhood.",
+    "known": false,
+    "isNew": false
+  },
+  {
+    "id": "k-cho",
+    "name": "K. Cho Community Clinic",
+    "district": "grid",
+    "area": "Clinic Row",
+    "type": "clinic",
+    "lat": 40.6526,
+    "lon": -73.9505,
+    "tag": "Sliding scale.",
+    "text": "An underfunded community clinic on Clinic Row.",
+    "known": false,
+    "isNew": false
+  },
+  {
+    "id": "kess",
+    "name": "Aurelio Kess Medical Supply",
+    "district": "grid",
+    "area": "Clinic Row",
+    "type": "shop",
+    "lat": 40.6511,
+    "lon": -73.9502,
+    "tag": "Thirty-one years at this address.",
+    "text": "Gloves to the ceiling, a kettle on the hotplate. Medical supply, fair prices, credit for the free clinics.",
+    "known": true,
+    "isNew": true
+  },
+  {
+    "id": "golden-bowl",
+    "name": "The Golden Bowl",
+    "district": "grid",
+    "area": "Clinic Row",
+    "type": "sanctuary",
+    "lat": 40.6491,
+    "lon": -73.9512,
+    "tag": "The best congee south of the river.",
+    "text": "Open 05:00–14:00, closed Mondays. Run by the Bà and her two nephews.",
+    "known": false,
+    "isNew": false
+  },
+  {
+    "id": "eight-candles",
+    "name": "Eight Candles Clinic",
+    "district": "grid",
+    "area": "Clinic Row",
+    "type": "clinic",
+    "lat": 40.6475,
+    "lon": -73.9496,
+    "tag": "Clinic Row, south end.",
+    "text": "Donation-run and candle-lit. Staffed by the city's most stubborn people.",
+    "known": true,
+    "isNew": false
+  },
+  {
+    "id": "breakers",
+    "name": "The Breakers",
+    "district": "verge",
+    "area": "The Breakers",
+    "type": "landmark",
+    "lat": 40.5852,
+    "lon": -73.82,
+    "tag": "The salvage grounds.",
+    "text": "A reef of collapsed blocks that broke the first floods. Salvage boats thread it on flat mornings.",
+    "known": false,
+    "isNew": false
+  },
+  {
+    "id": "schoolhouse",
+    "name": "The Schoolhouse",
+    "district": "verge",
+    "area": "The Breakers",
+    "type": "sanctuary",
+    "lat": 40.5884,
+    "lon": -73.8146,
+    "tag": "Boots off, voices down.",
+    "text": "Twenty-two years of lessons on the Breakers' dry edge. Kids pole in with their boots around their necks.",
+    "known": false,
+    "isNew": false
+  },
+  {
+    "id": "blackwater",
+    "name": "Blackwater Reach",
+    "district": "verge",
+    "area": "Blackwater Reach",
+    "type": "water",
+    "lat": 40.606,
+    "lon": -73.823,
+    "tag": "The deep channels.",
+    "text": "Drowned avenues where the water runs dark. Boats cross on routes learned by wake.",
+    "known": false,
+    "isNew": false
+  },
+  {
+    "id": "cold-harbor",
+    "name": "Cold Harbor",
+    "district": "verge",
+    "area": "Cold Harbor",
+    "type": "harbor",
+    "lat": 40.6392,
+    "lon": -74.1795,
+    "tag": "Refrigerated warehousing.",
+    "text": "Cold-storage rows from the port's bonded era, still running on the far shore.",
+    "known": false,
+    "isNew": false
+  }
+],
+  rumors: [
+  {
+    "id": "velvet-code",
+    "name": "Velvet Code Club",
+    "district": "velvet",
+    "lat": 40.7405,
+    "lon": -74.0068,
+    "radius": 175,
+    "tag": "No listing. The door code goes around privately. Having it says something about you."
+  },
+  {
+    "id": "skullhand",
+    "name": "Skullhand Chop",
+    "district": "scrapwick",
+    "lat": 40.7402,
+    "lon": -73.93,
+    "radius": 200,
+    "tag": "Skullhand's seen three arms this season that don't exist. Current-gen. Serials and everything."
+  },
+  {
+    "id": "burnbench",
+    "name": "The Burnbench",
+    "district": "scrapwick",
+    "lat": 40.7238,
+    "lon": -73.9198,
+    "radius": 200,
+    "tag": "Gear that's been somewhere it shouldn't goes to Burnbay to die. Honestly, for once."
+  },
+  {
+    "id": "race-nights",
+    "name": "Race nights",
+    "district": "scrapwick",
+    "lat": 40.733,
+    "lon": -73.908,
+    "radius": 325,
+    "tag": "Closed highway, open throttle. Ask at the barrier which night."
+  },
+  {
+    "id": "hollow-floors",
+    "name": "The Hollow Floors",
+    "district": "northwall",
+    "lat": 40.8252,
+    "lon": -73.9098,
+    "radius": 200,
+    "tag": "The Hollow Floors got inspected Tuesday. Nothing found. Nothing's ever found."
+  },
+  {
+    "id": "ferry-black",
+    "name": "Ferry Black",
+    "district": "harborline",
+    "lat": 40.6622,
+    "lon": -74.0128,
+    "radius": 225,
+    "tag": "A ferry runs every night and nobody checks names."
+  },
+  {
+    "id": "blackmarket-wharf",
+    "name": "BlackMarket Wharf",
+    "district": "verge",
+    "lat": 40.635,
+    "lon": -74.165,
+    "radius": 275,
+    "tag": "Lot numbers, cold manifests. Don't go to the Black Piers to browse."
+  },
+  {
+    "id": "drownlight",
+    "name": "Drownlight",
+    "district": "verge",
+    "lat": 40.595,
+    "lon": -73.79,
+    "radius": 275,
+    "tag": "Dock lights set wrong on purpose. If the lantern says turn, turn."
+  }
+],
+  homes: [
+  {
+    "id": "home-medono",
+    "pc": "Medono",
+    "district": "neonward",
+    "lat": 40.7284,
+    "lon": -73.9838,
+    "color": "#ff4fa3",
+    "note": "Frame_Drop. Above the old ramen shop."
+  },
+  {
+    "id": "home-lucas",
+    "pc": "Lucas",
+    "district": "velvet",
+    "lat": 40.7468,
+    "lon": -74.0008,
+    "color": "#9b6dff",
+    "note": "STARR. Chelsea, five minutes from the el."
+  },
+  {
+    "id": "home-li",
+    "pc": "Li",
+    "district": "grid",
+    "lat": 40.6656,
+    "lon": -73.9094,
+    "color": "#f2e85a",
+    "note": "Ch00mCh3n. The Complexes."
+  },
+  {
+    "id": "home-quinn",
+    "pc": "Quinn",
+    "district": "northwall",
+    "lat": 40.8232,
+    "lon": -73.9152,
+    "color": "#ff8a4c",
+    "note": "METER. The Pressure Blocks."
+  }
+],
+  neighborhoods: [
+  {
+    "name": "Court Spine",
+    "district": "ledger",
+    "lat": 40.7165,
+    "lon": -74.0028
+  },
+  {
+    "name": "The Canyon",
+    "district": "ledger",
+    "lat": 40.7072,
+    "lon": -74.0098
+  },
+  {
+    "name": "Chinatown",
+    "district": "neonward",
+    "lat": 40.717,
+    "lon": -73.9972
+  },
+  {
+    "name": "The Strip",
+    "district": "neonward",
+    "lat": 40.7236,
+    "lon": -73.9905
+  },
+  {
+    "name": "Japantown",
+    "district": "neonward",
+    "lat": 40.729,
+    "lon": -73.9858
+  },
+  {
+    "name": "Junction 8",
+    "district": "neonward",
+    "lat": 40.7255,
+    "lon": -73.9882
+  },
+  {
+    "name": "Gallery Mile",
+    "district": "velvet",
+    "lat": 40.7488,
+    "lon": -74.0052
+  },
+  {
+    "name": "Velvet Row",
+    "district": "velvet",
+    "lat": 40.7405,
+    "lon": -74.0075
+  },
+  {
+    "name": "Mirror Clinic Strip",
+    "district": "velvet",
+    "lat": 40.7425,
+    "lon": -73.9958
+  },
+  {
+    "name": "Blackstairs",
+    "district": "velvet",
+    "lat": 40.7368,
+    "lon": -73.999
+  },
+  {
+    "name": "Chelsea",
+    "district": "velvet",
+    "lat": 40.7445,
+    "lon": -74.001
+  },
+  {
+    "name": "The Spine Proper",
+    "district": "crownspine",
+    "lat": 40.755,
+    "lon": -73.9815
+  },
+  {
+    "name": "Trauma Row",
+    "district": "crownspine",
+    "lat": 40.7652,
+    "lon": -73.9573
+  },
+  {
+    "name": "The Enclaves",
+    "district": "crownspine",
+    "lat": 40.776,
+    "lon": -73.9615
+  },
+  {
+    "name": "The Wall Line",
+    "district": "northwall",
+    "lat": 40.8085,
+    "lon": -73.9245
+  },
+  {
+    "name": "Saint Avenue",
+    "district": "northwall",
+    "lat": 40.8143,
+    "lon": -73.9205
+  },
+  {
+    "name": "The Commons",
+    "district": "northwall",
+    "lat": 40.8192,
+    "lon": -73.9128
+  },
+  {
+    "name": "Pressure Blocks",
+    "district": "northwall",
+    "lat": 40.8245,
+    "lon": -73.9125
+  },
+  {
+    "name": "Ironworks Row",
+    "district": "scrapwick",
+    "lat": 40.74,
+    "lon": -73.9338
+  },
+  {
+    "name": "Warehouse Mile",
+    "district": "scrapwick",
+    "lat": 40.7338,
+    "lon": -73.9265
+  },
+  {
+    "name": "Burnbay",
+    "district": "scrapwick",
+    "lat": 40.7232,
+    "lon": -73.9205
+  },
+  {
+    "name": "The Yards",
+    "district": "scrapwick",
+    "lat": 40.7278,
+    "lon": -73.941
+  },
+  {
+    "name": "Long Island City",
+    "district": "scrapwick",
+    "lat": 40.748,
+    "lon": -73.944
+  },
+  {
+    "name": "Bonded Yard 9",
+    "district": "harborline",
+    "lat": 40.696,
+    "lon": -73.996
+  },
+  {
+    "name": "The Line",
+    "district": "harborline",
+    "lat": 40.681,
+    "lon": -74.006
+  },
+  {
+    "name": "Fish Exchange",
+    "district": "harborline",
+    "lat": 40.6845,
+    "lon": -74.003
+  },
+  {
+    "name": "Clinic Row",
+    "district": "grid",
+    "lat": 40.651,
+    "lon": -73.953
+  },
+  {
+    "name": "The Complexes",
+    "district": "grid",
+    "lat": 40.6645,
+    "lon": -73.911
+  },
+  {
+    "name": "The Gridline",
+    "district": "grid",
+    "lat": 40.6712,
+    "lon": -73.9425
+  },
+  {
+    "name": "Service Plaza",
+    "district": "grid",
+    "lat": 40.6705,
+    "lon": -73.9262
+  },
+  {
+    "name": "Flushing edge",
+    "district": "grid",
+    "lat": 40.759,
+    "lon": -73.83
+  },
+  {
+    "name": "The Breakers",
+    "district": "verge",
+    "lat": 40.5845,
+    "lon": -73.821
+  },
+  {
+    "name": "Blackwater Reach",
+    "district": "verge",
+    "lat": 40.6055,
+    "lon": -73.8235
+  },
+  {
+    "name": "Cold Harbor",
+    "district": "verge",
+    "lat": 40.6395,
+    "lon": -74.18
+  },
+  {
+    "name": "The Black Piers",
+    "district": "verge",
+    "lat": 40.6345,
+    "lon": -74.1655
+  }
+],
+  factions: {
+  "BlackCrown": {
+    "crownspine": 3,
+    "ledger": 2,
+    "neonward": 1,
+    "grid": 1
+  },
+  "City Hall / Civicore": {
+    "ledger": 3,
+    "grid": 2,
+    "crownspine": 1,
+    "northwall": 1
+  },
+  "Velvet Syndicate": {
+    "velvet": 3,
+    "crownspine": 2,
+    "neonward": 1
+  },
+  "Orchid Biolabs": {
+    "scrapwick": 3,
+    "grid": 2,
+    "northwall": 1
+  },
+  "OmniFeed": {
+    "neonward": 3,
+    "ledger": 1,
+    "crownspine": 1
+  },
+  "Trauma Team": {
+    "crownspine": 3,
+    "velvet": 1
+  },
+  "Halcyon Security": {
+    "crownspine": 2,
+    "ledger": 1,
+    "velvet": 1
+  },
+  "Afterimage": {
+    "harborline": 3,
+    "neonward": 1,
+    "grid": 1
+  },
+  "Local 88": {
+    "harborline": 3
+  },
+  "Iron Dragons": {
+    "harborline": 2,
+    "neonward": 1
+  },
+  "Harbourlight": {
+    "harborline": 3,
+    "grid": 1
+  },
+  "Tidehounds": {
+    "verge": 3,
+    "scrapwick": 1
+  },
+  "Chrome Hyenas": {
+    "scrapwick": 1,
+    "verge": 1
+  }
+},
+  ferries: [{"name": "Staten Island Ferry", "path": [[40.7013, -74.0132], [40.69, -74.03], [40.67, -74.05], [40.6437, -74.073]]}, {"name": "East River", "path": [[40.703, -74.006], [40.705, -73.99], [40.712, -73.973], [40.72, -73.964], [40.731, -73.962], [40.744, -73.959]]}, {"name": "Astoria", "path": [[40.744, -73.959], [40.752, -73.956], [40.762, -73.946], [40.77, -73.937]]}, {"name": "Rockaway", "path": [[40.7013, -74.0115], [40.68, -74.03], [40.63, -74.045], [40.58, -74.035], [40.565, -73.99], [40.565, -73.88], [40.578, -73.845], [40.587, -73.814]]}, {"name": "South Brooklyn", "path": [[40.7013, -74.0115], [40.695, -74.005], [40.68, -74.015], [40.656, -74.02]]}]
+};

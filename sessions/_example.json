@@ -1,0 +1,40 @@
+{
+  "_read_me": "Example only (files starting with _ are ignored). Copy to S11.json, S12.json etc. Fields starting with _ are notes and are ignored.",
+  "session": 11,
+  "add": [
+    {
+      "name": "Golden Lotus Noodle Bar",
+      "type": "food",
+      "at": "Canal St & Mott St",
+      "tag": "Noodles at three in the morning, no questions.",
+      "text": "A six-stool counter under a flickering lotus sign. Cash, chips or favours.",
+      "visited": true
+    },
+    {
+      "name": "Pier 9 Container Market",
+      "type": "market",
+      "coords": "40.7032, -73.9902",
+      "tag": "Shipping containers turned stalls.",
+      "visited": false
+    },
+    {
+      "name": "Back Door at Kess's",
+      "type": "street",
+      "near": "kess",
+      "north": 30,
+      "east": -20,
+      "tag": "The alley entrance regulars use."
+    }
+  ],
+  "update": [
+    { "id": "house-of-vanta", "visited": true, "text": "A cathedral of a venue on the Strip. The crew has been inside now." }
+  ],
+  "remove": [],
+  "keepNew": [],
+  "rumors": {
+    "add": [
+      { "name": "Lights under the bridge", "coords": "40.7101, -73.9903", "radius": 200, "tag": "Something moves under the Manhattan Bridge after midnight." }
+    ],
+    "remove": []
+  }
+}

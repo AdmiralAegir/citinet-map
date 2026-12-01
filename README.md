@@ -1,0 +1,65 @@
+# CitiNet // NYC Zone Map
+
+The player-facing city map for Cyberpunk NYC, built to be embedded in the CitiNet public node in Notion.
+
+**This repository is public. Never put GM secrets in it.**
+
+## Files
+
+| File | What it is | Edit it? |
+|---|---|---|
+| `index.html` | The map app | Rarely |
+| `data.js` | Everything players see: zones, places, street tags, homes, neighbourhood names, factions, ferries, the update stamp | Updated for you by session files |
+| `sessions/` | One small file per session (`S11.json`, …) with that session's map changes | **Yes, after every session** |
+| `tools/apply-session.mjs` | Applies session files to `data.js` | No |
+| `tools/publish-workflow.yml` | Copy of the publishing file, for `.github/workflows/publish.yml` | No |
+| `geo.js` | Coastline, zone shapes, subway, city lights (generated from NYC Open Data and MTA data) | No |
+| `streets.js` | Every street in the city (NYC street centerline data); also used to find street corners | No |
+| `fonts.js` | Map label fonts (Rajdhani, Share Tech Mono) | No |
+| `lib/` | MapLibre, the open-source map engine (BSD licence) | No |
+| `preview.png` | The picture Discord shows when you post a link | Optional |
+
+## Put it online (GitHub Pages, one time)
+
+1. Create a **public** repository named `citinet-map`.
+2. Click **uploading an existing file**, drag in everything from the zip (keep `lib`, `tools` and `sessions` as folders), then **Commit changes**.
+3. **Add file → Create new file**, name it `.github/workflows/publish.yml`, paste the contents of `tools/publish-workflow.yml`, commit.
+4. **Settings → Pages**: set Source to **GitHub Actions**.
+5. **Actions → Publish CitiNet map → Run workflow**. After a minute or two the map is live at `https://<your-username>.github.io/citinet-map/`.
+6. Optional: **Settings → Secrets and variables → Actions → New repository secret**, name `SECRET_WORDS`, value a comma-separated list of names players must not see yet. The update stops if a session file contains one.
+7. For a preview card in Discord: open `index.html`, click the pencil, replace `YOUR-GITHUB-NAME` with your GitHub username, commit.
+
+## Put it in Notion
+
+1. Open the CitiNet public node page in Notion.
+2. Type `/embed`, paste the GitHub Pages URL, and press **Embed link**.
+3. Drag the embed to full width and about 800 px tall.
+
+## Update it after a session
+
+Add one file to `sessions/` named after the session (`S11.json`): **Add file → Upload files**, or **Create new file** and paste.
+GitHub checks it, updates `data.js`, and republishes within about two minutes. A problem stops the run and leaves the live map as it was;
+the **Actions** tab shows what to fix. Format and examples: `sessions/README.md` and `sessions/_example.json`.
+
+Test a file on your own computer first (needs Node.js): `node tools/apply-session.mjs --check sessions/S11.json`.
+
+## Links for Discord
+
+Every place and zone has its own link:
+
+- `…/citinet-map/#loc=kess` opens Kess's shop
+- `…/citinet-map/#district=neonward` opens the Neon Ward
+
+The **COPY LINK** button in the side panel gives you the link for whatever is open.
+
+## Effects
+
+The ✺ button switches the moving trains, ferries, traffic and city glow on or off. If a computer can't keep up, the map switches them off by itself once and says so; the ✺ button turns them back on.
+
+## Inside Notion
+
+When the map is embedded, scrolling moves the Notion page as usual. Hold **Ctrl** (⌘ on Mac) while scrolling to zoom the map, or use the + and − buttons.
+
+## If the map shows "RECORD CORRUPTED"
+
+Your last edit to `data.js` has a typo (usually a missing comma or quote). On GitHub, open `data.js`, click **History**, open the last commit and fix or revert it. The map comes back as soon as the file is valid again.

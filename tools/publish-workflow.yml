@@ -1,0 +1,55 @@
+# Copy this file to .github/workflows/publish.yml in the repository (see the setup guide, Part 1C).
+# On every change: applies new session files (sessions/S11.json ...), saves data.js, publishes the map.
+# If a session file has a problem, the run stops and the live map stays as it was.
+name: Publish CitiNet map
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: citinet-pages
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - name: Apply session files
+        env:
+          CITINET_SECRET_WORDS: ${{ secrets.SECRET_WORDS }}
+        run: node tools/apply-session.mjs --all
+
+      - name: Save the updated map data
+        run: |
+          if ! git diff --quiet -- data.js; then
+            git config user.name "citinet-bot"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add data.js
+            git commit -m "Map: apply session update"
+            git push
+          fi
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: .
+
+      - id: deployment
+        uses: actions/deploy-pages@v5
