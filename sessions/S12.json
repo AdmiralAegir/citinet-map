@@ -1,0 +1,70 @@
+{
+  "_note": "Covers sessions 11 and 12 (no S11 file was uploaded).",
+  "session": 12,
+  "add": [
+    {
+      "id": "strip-cab-rank",
+      "name": "Cab Rank, Foot of the Strip",
+      "type": "transit",
+      "at": "Bowery & E Houston St",
+      "zone": "neonward",
+      "area": "The Strip",
+      "tag": "Three cabs, roof lights on, steam off the grate.",
+      "text": "Where the Strip runs out and the cabs wait. A noodle cart under a torn awning packs up late. If you need to leave the Ward without being looked at, this is where you start."
+    },
+    {
+      "id": "softclock-parlour",
+      "name": "SoftClock's Parlour",
+      "type": "business",
+      "coords": "40.7046, -74.0090",
+      "area": "The Canyon",
+      "tag": "Time is the only thing she sells.",
+      "text": "A quiet room off the finance canyon. Clocks on every wall, every one ticking, none of them agreeing. Tea is poured for you. You don't come without an invitation."
+    },
+    {
+      "id": "cold-room",
+      "name": "The Cold Room",
+      "type": "residential",
+      "coords": "40.7262, -73.9075",
+      "area": "Scrapwick row houses",
+      "tag": "A green keypad on a dark row house.",
+      "text": "Narrow brick row houses between the salvage yards. One door with a green-lit keypad. A 24-hour laundromat across the road, one dryer always turning, and a bodega cat asleep on the onions. There's an alley out the back."
+    }
+  ],
+  "update": [
+    {
+      "id": "house-of-vanta",
+      "visited": true,
+      "text": "A cathedral of a venue on the Strip: runway, DJ booth, and a mezzanine where the glass frosts over when VANTA talks business. Grey suits at every stair. The kerb out front made every feed on 14 October: shots fired at the photographers' rope."
+    },
+    {
+      "id": "el-coffee",
+      "visited": true
+    }
+  ],
+  "remove": [],
+  "keepNew": [
+    "house-of-vanta"
+  ],
+  "rumors": {
+    "add": [
+      {
+        "id": "porcelain-fares",
+        "name": "Porcelain fares",
+        "near": "quarter-houses",
+        "radius": 250,
+        "tag": "Velvet club girls who tip exactly 15% and give the address like it's recorded."
+      },
+      {
+        "id": "bowery-recovery",
+        "name": "Bowery recovery crews",
+        "near": "house-of-vanta",
+        "north": -250,
+        "east": -100,
+        "radius": 225,
+        "tag": "Bowery tow crews carry Halcyon cards now. To the cops, a pickup is a tow job."
+      }
+    ],
+    "remove": []
+  }
+}
