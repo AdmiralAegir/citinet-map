@@ -14,7 +14,7 @@ The player-facing city map for Cyberpunk NYC, built to be embedded in the CitiNe
 | `tools/apply-session.mjs` | Applies session files to `data.js` | No |
 | `tools/publish-workflow.yml` | Copy of the publishing file, for `.github/workflows/publish.yml` | No |
 | `geo.js` | Coastline, zone shapes, subway, city lights (generated from NYC Open Data and MTA data) | No |
-| `streets.js` | Every street in the city (NYC street centerline data); also used to find street corners | No |
+| `streets.js` | Every street in the city (NYC street centerline data), packed small by `tools/pack-streets.mjs`; also used to find street corners | No |
 | `guide.js` | The zone sign at the top, directions in words, and the markers people place | No |
 | `buildings.js` | Where the invented 2076 buildings stand and how tall they are | No (recipe per zone in `tools/build-buildings.mjs`) |
 | `city3d.js` | What they look like: wall and light colours per zone (`ZONE` at the top), building styles and landmarks | Rarely |

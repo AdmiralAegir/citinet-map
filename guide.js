@@ -36,10 +36,12 @@ CN.passes=(segs,toLL,from,to,reach)=>{const seen=new Map();let run=0;segs.forEac
 
 /* ---------- the sign at the top: where you're looking ---------- */
 const here=$('here'),hoods=D.neighborhoods||[];let shown='';
-function sign(){const c=seen(),q=[c.lng,c.lat],zm=map.getZoom();let html='<b>NEW YORK</b><span>pick a zone</span>',key='all',color='';
-  if(zm>=11.7){const z=zoneAt(q);if(z){const h=zm>=13?nearest(q,hoods.filter(n=>n.district===z),1100):null,l=zm>=13.6&&anchor(q,null,700);color=D.districts[z].color;
+function sign(){const c=seen(),q=[c.lng,c.lat],zm=map.getZoom();let html='<b>NEW YORK</b><span>pick a zone</span>',key='all',color='';const on=CN.selected&&CN.selected();
+  if(on&&on.kind==='district'&&zm<13){const d=D.districts[on.id];key='sel'+on.id;color=d.color;html=`<img src="img/logo-${on.id}.webp" alt="" width="26" height="26"><b>${esc(d.name)}</b>`;}
+  else 
+if(zm>=11.7){const z=zoneAt(q);if(z){const h=zm>=13?nearest(q,hoods.filter(n=>n.district===z),1100):null,l=zm>=13.6&&anchor(q,null,700);color=D.districts[z].color;
     const sub=l?'by '+the(lower(l.x.name)):h?h.x.name:'';key=z+sub;html=`<img src="img/logo-${z}.webp" alt="" width="26" height="26"><b>${esc(D.districts[z].name)}</b>${sub?`<span>${esc(sub)}</span>`:''}`;}
-    else if(zm>=12.8){key='water';const l=anchor(q,null,900);html=`<b>ON THE WATER</b>${l?`<span>by ${esc(the(lower(l.x.name)))}</span>`:''}`;key+=l?l.x.id:'';}}
+    else if(zm>=13.8){key='water';const l=anchor(q,null,900);html=`<b>ON THE WATER</b>${l?`<span>by ${esc(the(lower(l.x.name)))}</span>`:''}`;key+=l?l.x.id:'';}}
   if(key!==shown){shown=key;here.innerHTML=html;here.style.setProperty('--c',color||'var(--chrome-dim)');}}
 map.on('moveend',sign);new MutationObserver(sign).observe(drawer,{attributes:true,attributeFilter:['class']});sign();here.hidden=false;
 $('jumpList').innerHTML=Object.keys(D.districts).map(z=>`<button data-z="${z}" style="--c:${D.districts[z].color}"><img src="img/logo-${z}.webp" alt="" width="58" height="58">${esc(D.districts[z].name)}</button>`).join('');
@@ -78,7 +80,7 @@ const mid=()=>{let c=seen();const near=all().map(m=>map.project(m.p));for(let i=
 function add(t,p,n=''){if(S.pins.length>=40)return;const x={id:'pin-'+Date.now().toString(36)+Math.floor(Math.random()*1e4),t,n,p};S.pins.push(x);save();draw();return x;}
 const link=()=>location.href.split('#')[0]+'#markers='+btoa(unescape(encodeURIComponent(JSON.stringify({crew:S.crew,pins:S.pins.map(({t,n,p})=>({t,n,p}))})))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 const crewBtn=p=>`<button class="btn rbtn" data-crew="${p[0]},${p[1]}">TIME FOR THE CREW</button>`;
-const routeBtns=id=>`<button class="btn rbtn" data-route="from>${id}">ROUTE FROM</button><button class="btn rbtn" data-route="to>${id}">ROUTE TO</button>`;
+const routeBtns=id=>`<button class="btn rbtn main" data-route="to>${id}">ROUTE TO HERE</button><button class="btn rbtn" data-route="from>${id}">FROM HERE</button>`;
 function panel(id){CN.reset();open=id;const x=S.pins.find(p=>p.id===id),h=D.homes.find(p=>p.id===id);let s='';
   if(x){crumb.innerHTML='<a data-k="all">MARKERS</a> › '+TYPES[x.t][0];
     s=`<div class="kicker">MARKER</div><label class="mname"><span>Name</span><input id="mkName" maxlength="40" value="${esc(x.n)}" placeholder="${esc(TYPES[x.t][0])}"></label>${types(x.t,'type')}

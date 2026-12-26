@@ -64,7 +64,7 @@ CN.openBuilding=i=>{const b=CN.register(i);if(!b)return;CN.reset();openAt=i;cons
   dbody.innerHTML=`<div class="bld"><div class="kicker">BUILDING REGISTER <span class="chip" data-go-district="${b.zone}" style="--c:${d.color}">${esc(d.code)} ${esc(d.name.toUpperCase())}</span></div><h2>${esc(b.name)}</h2><div class="tagline" style="--c:${d.color}">${esc(b.name===b.address?b.near:b.address+(b.near?', '+b.near:''))}</div>
     ${row('WHAT IT IS',`${b.use}. ${b.floors===1?'One floor':b.floors+' floors'}.`)}${row('GROUND FLOOR',b.ground+'.')}${row('GETTING IN',b.door+'.')}${row('YOU NOTICE',b.note+'.')}
     <div class="list"><h5>HOW TO FIND IT</h5><div class="find">${CN.where?CN.where(b.lon,b.lat):''}</div></div>
-    <div class="actions"><button class="btn" data-b="pin">PUT A MARKER HERE</button>${CN.route?'<button class="btn rbtn" data-b="to">ROUTE TO</button>':''}<button class="btn rbtn" data-crew="${b.lon.toFixed(5)},${b.lat.toFixed(5)}">TIME FOR THE CREW</button></div><div class="crewout"></div></div>`;
+    <div class="actions">${CN.route?'<button class="btn rbtn main" data-b="to">ROUTE TO HERE</button>':''}<button class="btn" data-b="pin">PUT A MARKER HERE</button><button class="btn rbtn" data-crew="${b.lon.toFixed(5)},${b.lat.toFixed(5)}">TIME FOR THE CREW</button></div><div class="crewout"></div></div>`;
   dbody.scrollTop=0;openDrawer();CN.lightUp(b);map.easeTo({center:[b.lon,b.lat],zoom:Math.max(map.getZoom(),15.2),padding:CN.visible(),duration:600});};
 dbody.addEventListener('click',e=>{const t=e.target.closest('[data-b]');if(!t||openAt===null)return;const b=CN.register(openAt),p=[+b.lon.toFixed(5),+b.lat.toFixed(5)];
   if(t.dataset.b==='pin'&&CN.markers){const m=CN.markers.add('note',p,b.name.slice(0,40));if(m)CN.markers.open(m.id);}

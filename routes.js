@@ -97,8 +97,16 @@ function chip(){const r=res[mode];chipEl.classList.toggle('on',!!r&&!(drawer.cla
 const LMS=D.landmarks||[];
 const points=()=>[...D.homes.map(h=>({id:'home:'+h.id,name:h.pc+"'s place",lon:h.lon,lat:h.lat})),...places.map(p=>({id:p.id,name:p.name,lon:p.lon,lat:p.lat})),...LMS.map(p=>({id:p.id,name:p.name,lon:p.lon,lat:p.lat})),...(CN.markers?CN.markers.points():[])];
 const find=id=>points().find(p=>p.id===id);
-function options(cur){const o=(id,n)=>`<option value="${esc(id)}"${cur&&cur.id===id?' selected':''}>${esc(n)}</option>`;
-  return `<option value="">Choose a place</option><option value="@map"${cur&&cur.id==='@pt'?' selected':''}>${cur&&cur.id==='@pt'?esc(cur.name):'Tap a point on the map'}</option>${CN.markers&&CN.markers.points().length?`<optgroup label="Your markers">${CN.markers.points().map(p=>o(p.id,p.name)).join('')}</optgroup>`:''}<optgroup label="Crew homes">${D.homes.map(h=>o('home:'+h.id,h.pc+"'s place")).join('')}</optgroup>`+Object.keys(D.districts).map(z=>`<optgroup label="${esc(D.districts[z].name)}">${places.filter(p=>p.district===z).sort((a,b)=>a.name.localeCompare(b.name)).map(p=>o(p.id,p.name)).join('')}</optgroup>`).join('')+`<optgroup label="Landmarks">${[...LMS].sort((a,b)=>a.name.localeCompare(b.name)).map(p=>o(p.id,p.name)).join('')}</optgroup>`;}
+// choose a place by typing, or with one tap: crew, your markers, or a point on the map
+let slot='from',typed='';
+const colour=id=>{const h=D.homes.find(h=>'home:'+h.id===id);return h?h.color:'';};
+function quick(){const own=CN.markers?CN.markers.points().slice(0,8):[],b=(id,n,c)=>`<button data-pick="${esc(id)}" style="--c:${c||'var(--line)'}">${esc(n)}</button>`;
+  return `<div class="rquick"><small>${slot==='from'?'START AT':'GO TO'}</small>${D.homes.map(h=>b('home:'+h.id,h.pc+"'s place",h.color)).join('')}${own.map(p=>b(p.id,p.name,'#6df2b0')).join('')}<button data-pick="@map" style="--c:#ffd166">Tap the map</button></div>`;}
+function found(){const f=typed.trim().toLowerCase();if(!f)return '';const has=p=>p.name.toLowerCase().includes(f),first=p=>p.name.toLowerCase().replace(/^the /,'').startsWith(f)?0:1;
+  const l=points().filter(has).sort((a,b)=>first(a)-first(b)||a.name.localeCompare(b.name)).slice(0,8);
+  return `<div class="rfound">${l.map(p=>{const q=places.find(x=>x.id===p.id)||LMS.find(x=>x.id===p.id);return `<div class="row" data-pick="${esc(p.id)}">${esc(p.name)}<span class="meta">${q?esc((D.districts[q.district]||{}).name||''):''}</span></div>`;}).join('')||'<div class="note">Nothing with that name.</div>'}</div>`;}
+const pickList=()=>picking?'<div class="rquick"><small>TAP A POINT ON THE MAP</small><button data-pick="@stop">Never mind</button></div>':!typed&&from&&to?'':typed?found():quick();
+function setEnd(id){typed='';if(id==='@stop'){picking=null;panel();return;}if(id==='@map'){picking=slot;panel();return;}picking=null;const p=find(id)||null;if(slot==='from')from=p;else to=p;slot=!from?'from':'to';update();}
 function steps(r){const row=(c,k,n,m)=>`<div class="rstep" style="--c:${c}"><i>${esc(k)}</i><span>${esc(n)}</span><em>${m}</em></div>`;
   if(r.steps)return r.steps.map(s=>row(s.c,s.k,s.n+(s.stops?`, ${s.stops} ${s.stops===1?'stop':'stops'}`:''),mins(s.t))).join('');
   if(!r.legs)return row(MODES.av[1],'FLY','Rooftop to rooftop',dist(r.d));
@@ -107,21 +115,24 @@ function steps(r){const row=(c,k,n,m)=>`<div class="rstep" style="--c:${c}"><i>$
 function passes(r){if(mode==='transit'||!CN.passes)return '';const l=CN.passes(r.segs,ll,from,to,mode==='walk'?260:450);return l.length?`<div class="list"><h5>YOU PASS</h5><div class="find">${l.map(m=>`<a data-mark="${m.id}">${esc(m.name)}</a>`).join(', then ')}</div></div>`:'';}
 function panel(){CN.reset();crumb.textContent='CITINET::ROUTE';const r=res[mode];
   dbody.innerHTML=`<div class="rt"><h2>Plan a route</h2>
-  <label class="rsel"><b>A</b><select id="rFrom" aria-label="From">${options(from)}</select></label><label class="rsel"><b>B</b><select id="rTo" aria-label="To">${options(to)}</select></label>
-  <div class="actions"><button class="btn" data-r="swap">SWAP</button><button class="btn" data-r="time">${time==='day'?'DAYTIME':'NIGHT'}</button><button class="btn" data-r="clear">CLEAR</button></div>
-  ${picking?'<div class="note">Tap a point on the map.</div>':''}<div id="rOut">${r?`<div class="rmodes">${Object.keys(MODES).map(m=>`<button data-m="${m}" aria-pressed="${m===mode}" ${res[m]?'':'disabled'} style="--c:${MODES[m][1]}"><small>${MODES[m][0]}</small>${res[m]?mins(res[m].t):'none'}</button>`).join('')}</div>
+  ${[['from','A',from,'Where from?'],['to','B',to,'Where to?']].map(([w,l,p,t])=>`<label class="rsel${slot===w&&!(from&&to)?' act':''}"><b>${l}</b><input data-end="${w}" value="${p?esc(p.name):''}" placeholder="${t}" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" aria-label="${t}"></label>`).join('')}<div id="rPick">${pickList()}</div>
+  ${from||to?`<div class="actions"><button class="btn" data-r="swap">SWAP</button><button class="btn" data-r="time">${time==='day'?'BY DAY':'BY NIGHT'}</button><button class="btn" data-r="clear">CLEAR</button></div>`:''}
+  <div id="rOut">${r?`<div class="rmodes">${Object.keys(MODES).map(m=>`<button data-m="${m}" aria-pressed="${m===mode}" ${res[m]?'':'disabled'} style="--c:${MODES[m][1]}"><small>${MODES[m][0]}</small>${res[m]?mins(res[m].t):'none'}</button>`).join('')}</div>
   <div class="rsum">${dist(r.d)}<span>${r.zones.map(z=>`<b style="color:${D.districts[z].color}">${esc(D.districts[z].name)}</b>`).join(' › ')}</span></div>
-  ${r.checks.map(c=>`<div class="street-word"><small>CHECKPOINT · +${c.minutes} MIN</small>${esc(c.name)}</div>`).join('')}${passes(r)}<div class="list"><h5>THE WAY THERE</h5>${steps(r)}</div>`:from&&to?'<div class="empty">No route found.</div>':'<div class="note">Pick two places to see how long it takes by car, transit, on foot or by AV.</div>'}</div></div>`;
+  ${r.checks.map(c=>`<div class="street-word"><small>CHECKPOINT · +${c.minutes} MIN</small>${esc(c.name)}</div>`).join('')}${passes(r)}<div class="list"><h5>THE WAY THERE</h5>${steps(r)}</div>`:from&&to?'<div class="empty">No route found.</div>':''}</div></div>`;
   dbody.scrollTop=0;openDrawer();chip();}
 async function update(){panel();if(!from||!to){res={};draw();return;}document.getElementById('rOut').innerHTML='<div class="empty">CALCULATING ROUTE</div>';
   try{await load();}catch(e){document.getElementById('rOut').innerHTML='<div class="empty">The route data did not load. Check your connection and try again.</div>';loading=null;return;}
   await new Promise(r=>setTimeout(r,20));plan();draw();panel();fit();}
-dbody.addEventListener('change',e=>{const w=e.target.id;if(w!=='rFrom'&&w!=='rTo')return;const v=e.target.value;if(v==='@map'){picking=w;panel();return;}picking=null;if(w==='rFrom')from=find(v)||null;else to=find(v)||null;update();});
-drawer.addEventListener('click',e=>{const t=e.target.closest('[data-r],[data-m],[data-route]');if(!t)return;
-  if(t.dataset.route){const [w,id]=t.dataset.route.split('>');const p=find(id);if(w==='from')from=p;else to=p;update();return;}
+dbody.addEventListener('focusin',e=>{const w=e.target.dataset.end;if(!w)return;slot=w;typed='';picking=null;e.target.select();dbody.querySelectorAll('.rsel').forEach(l=>l.classList.toggle('act',l.contains(e.target)));document.getElementById('rPick').innerHTML=quick();});
+dbody.addEventListener('input',e=>{if(!e.target.dataset.end)return;typed=e.target.value;document.getElementById('rPick').innerHTML=typed.trim()?found():quick();});
+dbody.addEventListener('keydown',e=>{if(e.key!=='Enter'||!e.target.dataset.end)return;const f=dbody.querySelector('.rfound [data-pick]');if(f){e.preventDefault();setEnd(f.dataset.pick);}});
+drawer.addEventListener('click',e=>{const t=e.target.closest('[data-r],[data-m],[data-route],[data-pick]');if(!t)return;
+  if(t.dataset.pick){setEnd(t.dataset.pick);return;}
+  if(t.dataset.route){const [w,id]=t.dataset.route.split('>');const p=find(id);if(w==='from')from=p;else to=p;slot=from?'to':'from';update();return;}
   if(t.dataset.m){mode=t.dataset.m;draw();panel();fit();return;}
-  if(t.dataset.r==='swap'){[from,to]=[to,from];update();}if(t.dataset.r==='time'){time=time==='day'?'night':'day';update();}if(t.dataset.r==='clear'){from=to=picking=null;res={};draw();panel();}});
-CN.intercept=e=>{if(!picking)return false;const z=zoneAt([e.lngLat.lng,e.lngLat.lat]);const p={id:'@pt',name:'Point in '+(z?D.districts[z].name:'the water'),lon:e.lngLat.lng,lat:e.lngLat.lat};if(picking==='rFrom')from=p;else to=p;picking=null;update();return true;};
+  if(t.dataset.r==='swap'){[from,to]=[to,from];update();}if(t.dataset.r==='time'){time=time==='day'?'night':'day';update();}if(t.dataset.r==='clear'){from=to=picking=null;slot='from';typed='';res={};draw();panel();}});
+CN.intercept=e=>{if(!picking)return false;const z=zoneAt([e.lngLat.lng,e.lngLat.lat]);const p={id:'@pt',name:'Point in '+(z?D.districts[z].name:'the water'),lon:e.lngLat.lng,lat:e.lngLat.lat};if(picking==='from')from=p;else to=p;picking=null;slot=from?'to':'from';update();return true;};
 chipEl.onclick=()=>panel();
 document.getElementById('routeBtn').onclick=()=>panel();
 document.getElementById('close').addEventListener('click',()=>{picking=null;chip();});

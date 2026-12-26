@@ -84,14 +84,14 @@ void main(){vec2 size=a_size.xy*.1;float lo=a_size.z*.1,hi=a_size.w*.1;vec2 t=mi
 const FS=`#version 300 es
 precision highp float;precision highp int;
 in vec2 v_f,v_uv,v_size;in vec3 v_n,v_col,v_lit;in float v_z,v_lo,v_far,v_pow;flat in int v_st;flat in float v_seed;
-uniform float u_time;uniform vec3 u_haze;out vec4 o;
+uniform float u_time,u_calm;uniform vec3 u_haze;out vec4 o;
 float h1(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 const vec3 WARM=vec3(1.,.74,.42),COOL=vec3(.66,.86,1.);
 // a wall of windows. c = size of one window bay in metres, s = how much of it is glass, p = how many are lit, rows = how many floors are lit all along
 vec3 windows(vec2 f,vec2 c,vec2 s,float p,float rows,float tint){
   // seen from far away, one light stands for a group of windows, so the city keeps sparkling instead of turning into mush
   vec2 w=max(fwidth(f),vec2(1e-4));float lv=max(0.,ceil(log2(max(w.x/c.x,w.y/c.y)*2.4)));c*=exp2(lv);vec2 g=f/c,id=floor(g),r=g-id,px=w/c;
-  if(lv>0.)s=mix(s,vec2(.62,.5),.7);p*=lv>0.?.85:1.;
+  if(lv>0.)s=mix(s,vec2(.62,.5),.7);p*=(lv>0.?.85:1.)*(1.-.62*u_calm);rows*=1.-.5*u_calm;
   vec2 a=smoothstep(.5-.5*s-px*.5,.5-.5*s+px*.5,r)*(1.-smoothstep(.5+.5*s-px*.5,.5+.5*s+px*.5,r));id+=lv*31.;
   float q=h1(id+v_seed*13.),row=h1(vec2(id.y*3.1,v_seed*7.));float on=max(step(q,p),step(row,rows)*step(q,.86));
   float tone=h1(id.yx*1.7+v_seed*3.+9.);vec3 c1=tone<tint?v_lit:tone<tint+(1.-tint)*.62?WARM:COOL;
@@ -117,6 +117,9 @@ void main(){vec3 n=normalize(v_n);bool roof=n.z>.85;float side=dot(n.xy,vec2(-.5
   // shop fronts: the bottom floor of every ordinary building
   if(!roof&&v_lo<.5&&v_z<5.&&(v_st==1||v_st==2||v_st==8||v_st==5)){vec2 b=vec2(v_f.x/5.5,v_z/5.);float q=h1(vec2(floor(b.x),v_seed));float k=1.-smoothstep(.3,1.2,fwidth(b.x));vec3 c=q<.3?v_lit:q<.62?WARM:q<.72?COOL:vec3(.0);glow=mix(vec3(.25)*WARM,c*step(.1,fract(b.x))*step(.16,b.y)*step(b.y,.8),k)*.95;}
   glow*=v_pow;base+=v_lit*street*.17+vec3(1.,.62,.3)*street*.06;
+  // from high up: darker walls and fewer, brighter lights, so towers, streets and names stand out. The zone still tints its roofs
+  float low=u_calm*(1.-smoothstep(22.,75.,v_z));
+  base=mix(base,base*.55+v_lit*.05+(roof?v_lit*.035:vec3(0.)),u_calm);base=mix(base,vec3(.022,.032,.052)+v_lit*(roof?.075:.05),low*.72);glow*=1.-.6*low;
   vec3 c=base+glow;float far=smoothstep(1.15,2.9,v_far);c=mix(c,u_haze,far*(.72-.32*clamp(v_z/500.,0.,1.)));
   o=vec4(c,1.);}`;
 const GV=`#version 300 es
@@ -156,7 +159,7 @@ const groundLayer={id:'city-ground',type:'custom',renderingMode:'2d',
     rbuf.sets.forEach(S=>{let run=null;const flush=()=>{if(!run)return;for(let i=0;i<3;i++)g.vertexAttribPointer(2+i,4,g.FLOAT,false,48,run.from*48+i*16);g.drawArraysInstanced(g.TRIANGLE_STRIP,0,4,run.n);run=null;};S.ch.forEach(c=>{if(!ok(c))return;if(run&&run.from+run.n===c.from)run.n+=c.n;else{flush();run={from:c.from,n:c.n};}});flush();});
     g.bindVertexArray(null);g.depthMask(true);g.enable(g.DEPTH_TEST);}};
 const layer={id:'city',type:'custom',renderingMode:'3d',
-  onAdd(m,g){gl=g;prog=mk(g,VS,FS);gprog=mk(g,GV,GF);U=uni(g,prog,['m','rise','stretch','round','curve','w0','time','haze']);GU=uni(g,gprog,['m','curve','rise','ground','px','eye','time']);
+  onAdd(m,g){gl=g;prog=mk(g,VS,FS);gprog=mk(g,GV,GF);U=uni(g,prog,['m','rise','stretch','round','curve','w0','time','haze','calm']);GU=uni(g,gprog,['m','curve','rise','ground','px','eye','time']);
     mesh=[boxMesh(),roundMesh(8),roundMesh(32)].map(([v,ix])=>{const vao=g.createVertexArray();g.bindVertexArray(vao);const b=g.createBuffer();g.bindBuffer(g.ARRAY_BUFFER,b);g.bufferData(g.ARRAY_BUFFER,new Float32Array(v),g.STATIC_DRAW);
       g.enableVertexAttribArray(0);g.vertexAttribPointer(0,4,g.FLOAT,false,32,0);g.enableVertexAttribArray(1);g.vertexAttribPointer(1,4,g.FLOAT,false,32,16);const e=g.createBuffer();g.bindBuffer(g.ELEMENT_ARRAY_BUFFER,e);g.bufferData(g.ELEMENT_ARRAY_BUFFER,new Uint16Array(ix),g.STATIC_DRAW);
       for(let i=2;i<10;i++){g.enableVertexAttribArray(i);g.vertexAttribDivisor(i,1);}return {vao,n:ix.length};});
@@ -169,7 +172,7 @@ const layer={id:'city',type:'custom',renderingMode:'3d',
     const cull=ch=>ch.filter(q=>inView(m,q)),glow=(i,rise)=>{if(z<13.2||layer.lite)return;g.useProgram(gprog);g.uniformMatrix4fv(GU.m,false,M32);g.uniform1f(GU.curve,CURVE);g.uniform1f(GU.rise,rise);g.uniform1f(GU.ground,i?0:1);g.uniform2f(GU.px,2*ppm*w0/H.clientWidth,2*ppm*w0/H.clientHeight);g.uniform3f(GU.eye,-Math.sin(eyeB)*Math.sin(eyeP),-Math.cos(eyeB)*Math.sin(eyeP),Math.cos(eyeP));
       g.enable(g.BLEND);g.blendFunc(g.ONE,g.ONE);g.depthMask(false);g.bindVertexArray(mesh.glow);gbuf.forEach(set=>{const G=set[i];g.bindBuffer(g.ARRAY_BUFFER,G.b);cull(G.ch).forEach(q=>{g.vertexAttribPointer(2,4,g.FLOAT,false,32,q.from*32);g.vertexAttribPointer(3,4,g.FLOAT,false,32,q.from*32+16);g.drawArraysInstanced(g.TRIANGLE_STRIP,0,4,q.n);});});};
     g.disable(g.CULL_FACE);g.disable(g.STENCIL_TEST);g.enable(g.DEPTH_TEST);glow(0,1);
-    g.useProgram(prog);g.disable(g.BLEND);g.depthMask(true);g.uniformMatrix4fv(U.m,false,M32);g.uniform1f(U.curve,CURVE);g.uniform1f(U.w0,w0);g.uniform1f(U.stretch,stretch);g.uniform1f(U.time,layer.still?0:t);g.uniform3f(U.haze,.035,.075,.135);
+    g.useProgram(prog);g.disable(g.BLEND);g.depthMask(true);g.uniformMatrix4fv(U.m,false,M32);g.uniform1f(U.curve,CURVE);g.uniform1f(U.w0,w0);g.uniform1f(U.stretch,stretch);g.uniform1f(U.time,layer.still?0:t);g.uniform1f(U.calm,Math.max(0,Math.min(1,(14.9-z)/1.7)));g.uniform3f(U.haze,.035,.075,.135);
     let drawn=0;for(let l=0;l<FROM.length;l++){const r=riseAt(z,FROM[l]);if(r<=0||(layer.lite&&(l===2||l===4)))continue;g.uniform1f(U.rise,r);bufs.forEach(set=>set[l].forEach((B,k)=>{if(!B)return;g.uniform1f(U.round,k?1:0);
       // neighbouring squares sit next to each other in memory: draw them in one go
       let run=null;const flush=()=>{if(run){bindPart(B.b,mesh[k],run.from);g.drawElementsInstanced(g.TRIANGLES,mesh[k].n,g.UNSIGNED_SHORT,0,run.n);drawn+=run.n;}};cull(B.ch).forEach(q=>{if(run&&run.from+run.n===q.from)run.n+=q.n;else{flush();run={from:q.from,n:q.n};}});flush();}));}
