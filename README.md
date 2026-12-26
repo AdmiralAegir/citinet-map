@@ -17,7 +17,9 @@ The player-facing city map for Cyberpunk NYC, built to be embedded in the CitiNe
 | `streets.js` | Every street in the city (NYC street centerline data); also used to find street corners | No |
 | `guide.js` | The zone sign at the top, directions in words, and the markers people place | No |
 | `buildings.js` | Where the invented 2076 buildings stand and how tall they are | No (recipe per zone in `tools/build-buildings.mjs`) |
-| `city3d.js` | What they look like: wall and light colours per zone (`ZONE` at the top), building styles, landmarks, adverts and company signs | Rarely |
+| `city3d.js` | What they look like: wall and light colours per zone (`ZONE` at the top), building styles and landmarks | Rarely |
+| `ground3d.js` | Everything between the buildings: streets, raised expressways, crossings, squares, markets, rail yards, parks, the waterfront, and the street life of each zone (`LIFE`) | Rarely |
+| `pictures.js` | Which places have a picture in their panel (`img/place-<id>.webp`) | When a picture is added |
 | `render3d.js` | Draws them on the graphics card: windows, neon, haze | No |
 | `register.js` | The name, address and details you get when you tap an ordinary building. Lines per zone at the top | Yes, add lines when you like |
 | `roads.js`, `routes.js` | The route network, and the route planner (speeds and waits at the top of `routes.js`) | Rarely |

@@ -181,6 +181,7 @@ h2.glitch{animation:glitch .42s steps(2,end) 1}
 @media (prefers-reduced-motion:reduce){.drawer{transition:none}h2.glitch{animation:none}.reticle i,.reticle b{animation:none;opacity:1}}
 /* logos, 3D and routes */
 .dlogo{float:right;width:92px;height:92px;margin:-4px 0 8px 10px}
+.photo{display:block;margin:10px 0 12px;aspect-ratio:16/9;background:#0a1322;border:1px solid var(--line);overflow:hidden}.photo img{display:block;width:100%;height:100%;object-fit:cover}
 .tool.txt{font-family:var(--mono);font-size:12px;color:var(--dim)}.tool.txt[aria-pressed=true]{color:var(--chrome)}.tool[hidden]{display:none}
 #routeBtn{color:#ffd166}
 .rsel{display:flex;align-items:center;gap:10px;margin-top:8px}
@@ -278,6 +279,7 @@ h2.glitch{animation:glitch .42s steps(2,end) 1}
 <script src="geo.js"></script>
 <script src="streets.js"></script>
 <script src="data.js"></script>
+<script src="pictures.js"></script>
 <script>
 {
 "use strict";
@@ -504,7 +506,7 @@ function addExtras(){
   Object.assign(CN,{visible:pad,select,togglePop,openDrawer,pad:padFit,drawer,dbody,crumb,reset:()=>{clearSel();setHash('');}});window.__cn=CN;
   const js=u=>new Promise((ok,no)=>{const e=document.createElement('script');e.src=u;e.onload=ok;e.onerror=no;document.head.appendChild(e);});
   js('guide.js').then(()=>{window.CITINET_GUIDE(CN);if(cur&&['place','mark'].includes(cur.kind))select(cur.kind,cur.id,false);return js('routes.js');}).then(()=>{window.CITINET_ROUTES(CN);$('routeBtn').hidden=false;document.body.classList.add('has-routes');}).catch(e=>console.warn('CitiNet: routes off',e));
-  Promise.all([js('buildings.js'),js('render3d.js'),js('city3d.js'),js('register.js'),document.fonts?Promise.race([document.fonts.load('700 40px Rajdhani').catch(()=>0),new Promise(r=>setTimeout(r,2500))]):0]).then(()=>{window.CITINET_3D(CN);window.CITINET_REGISTER(CN);}).catch(e=>console.warn('CitiNet: 3D off',e));
+  Promise.all([js('buildings.js'),js('render3d.js'),js('ground3d.js'),js('city3d.js'),js('register.js')]).then(()=>{window.CITINET_3D(CN);window.CITINET_REGISTER(CN);}).catch(e=>console.warn('CitiNet: 3D off',e));
 }
 
 /* ---------- interactions ---------- */
@@ -596,6 +598,8 @@ function closeDrawer(){drawer.classList.remove('on');$('indexBtn').setAttribute(
 $('close').onclick=closeDrawer;
 $('indexBtn').onclick=()=>{if(drawer.classList.contains('on')&&!cur)closeDrawer();else{clearSel();renderIndex();openDrawer();}};
 const distChip=id=>{const d=D.districts[id];return d?`<span class="chip" data-go-district="${id}" style="--c:${d.color}">${esc(d.code)} ${esc(d.name.toUpperCase())}</span>`:'';};
+// a picture of the place, if pictures.js lists one
+const pic=p=>(window.CITINET_PICTURES||[]).includes(p.id)?`<a class="photo" href="img/place-${p.id}.webp" target="_blank" rel="noopener"><img src="img/place-${p.id}.webp" alt="${esc(p.name)}" loading="lazy"></a>`:'';
 const rowPlace=p=>{const d=D.districts[p.district]||{};return `<div class="row" data-place="${p.id}"><img src="${svgURL(iconSVG(p.cat,p.known?1:0,p.isNew?1:0))}" alt="">${esc(p.name)}${p.isNew?' <span class="n">NEW</span>':''}<span class="meta">${esc(p.area||d.code||'')}</span></div>`;};
 const rowMark=l=>`<div class="row" data-mark="${l.id}"><img src="${svgURL(markSVG(l.built==='new'?D.districts[l.district].color:'#f4ead2',l.built==='new'))}" alt="">${esc(l.name)}<span class="meta">${esc((D.districts[l.district]||{}).name||'')}</span></div>`;
 const whereBox=(p,id)=>{const t=CN.where&&CN.where(p.lon,p.lat,id);return t?`<div class="list"><h5>HOW TO FIND IT</h5><div class="find">${t}</div></div>`:'';};
@@ -637,7 +641,7 @@ function select(kind,id,fly){
   }
   if(kind==='place'){const p=byId(D.places,id);if(!p)return;const d=D.districts[p.district]||{};
     crumb.innerHTML=`<a data-index="1">INDEX</a> › <a data-go-district="${p.district}">${esc((d.name||'').toUpperCase())}</a>${p.area?' › '+esc(p.area.toUpperCase()):''}`;
-    h=`<div class="kicker">${esc(TYPENAME[p.type]||'PLACE')} ${distChip(p.district)}${p.isNew?' <span class="chip new">NEW</span>':''}${p.known?' <span class="chip vis">VISITED</span>':''}</div><h2>${esc(p.name)}</h2><div class="tagline" style="--c:${d.color}">${esc(p.tag)}</div><div class="ptext">${esc(p.text)}</div>`;
+    h=`<div class="kicker">${esc(TYPENAME[p.type]||'PLACE')} ${distChip(p.district)}${p.isNew?' <span class="chip new">NEW</span>':''}${p.known?' <span class="chip vis">VISITED</span>':''}</div><h2>${esc(p.name)}</h2>${pic(p)}<div class="tagline" style="--c:${d.color}">${esc(p.tag)}</div><div class="ptext">${esc(p.text)}</div>`;
     h+=whereBox(p,id)+actions('place',id,p.district);
     const near=D.places.filter(q=>q.id!==p.id&&q.area&&q.area===p.area);
     if(near.length)h+=`<div class="list"><h5>ALSO IN ${esc((p.area||'').toUpperCase())}</h5>${near.map(rowPlace).join('')}</div>`;
@@ -648,7 +652,7 @@ function select(kind,id,fly){
   }
   if(kind==='mark'){const l=byId(D.landmarks,id);if(!l)return;const d=D.districts[l.district]||{};
     crumb.innerHTML=`<a data-index="1">INDEX</a> › <a data-go-district="${l.district}">${esc((d.name||'').toUpperCase())}</a> › LANDMARK`;
-    h=`<div class="kicker">LANDMARK ${distChip(l.district)} <span class="chip">${l.built==='new'?'MODERN NEW YORK':'OLD NEW YORK'}</span></div><h2>${esc(l.name)}</h2><div class="tagline" style="--c:${d.color}">${esc(l.tag)}</div><div class="ptext">${esc(l.text)}</div>`+whereBox(l,id)+actions('mark',id,l.district);
+    h=`<div class="kicker">LANDMARK ${distChip(l.district)} <span class="chip">${l.built==='new'?'MODERN NEW YORK':'OLD NEW YORK'}</span></div><h2>${esc(l.name)}</h2>${pic(l)}<div class="tagline" style="--c:${d.color}">${esc(l.tag)}</div><div class="ptext">${esc(l.text)}</div>`+whereBox(l,id)+actions('mark',id,l.district);
     const km=p=>Math.hypot((p.lon-l.lon)*84.3,(p.lat-l.lat)*111.3),near=D.places.map(p=>[km(p),p]).filter(x=>x[0]<1.1).sort((a,b)=>a[0]-b[0]).slice(0,6);
     if(near.length)h+=`<div class="list"><h5>PLACES CLOSE BY</h5>${near.map(x=>rowPlace(x[1])).join('')}</div>`;
     setHash('loc='+id);
@@ -733,11 +737,12 @@ function setupAnim(){
   D.ferries.forEach(f=>{const L=prepLine(f.path.map(p=>[p[1],p[0]]));for(let i=0;i<2;i++)boats.push({L,o:L.len*i/2,v:22+Math.random()*6,pingpong:true});});
   map.on('movestart',()=>moving=true); map.on('moveend',()=>moving=false); map.on('render',()=>renders++);
   // performance guard: if the machine can't keep up, switch effects off once (the FX button turns them back on)
-  if(!/[?&]fx=1/.test(location.search))setTimeout(()=>speedCheck(0),5000);
+  if(!/[?&]fx=1/.test(location.search)){setTimeout(()=>speedCheck(0),5000);// and once more close to the ground, where there is most to draw
+    const close=()=>{if(map.getZoom()<14.6)return;map.off('moveend',close);setTimeout(()=>speedCheck(0),1500);};map.on('moveend',close);}
   requestAnimationFrame(tickAnim);
 }
 // too slow? First a simpler 3D city, then no 3D and no effects. The buttons bring them back
-function speedCheck(step){if(!fxOn)return;const r0=renders;setTimeout(()=>{if(!fxOn||moving||(renders-r0)/2>=(step?9:14))return;const has3D=CN.is3D&&CN.is3D();
+function speedCheck(step){if(!fxOn)return;if(CN.laying)return void setTimeout(()=>speedCheck(step),1500);const r0=renders;setTimeout(()=>{if(!fxOn||moving||(renders-r0)/2>=(step?9:14))return;const has3D=CN.is3D&&CN.is3D();
   const say=t=>{const c=$('modechip');if(curFaction)return;c.textContent=t;c.style.borderColor='';c.classList.add('on');setTimeout(()=>{if(!curFaction)c.classList.remove('on');},6000);};
   if(!step&&has3D){CN.simpler(true);setTimeout(()=>speedCheck(1),2500);return;}
   if((renders-r0)/2>=9)return;fxOn=false;applyFx();if(has3D)CN.set3D(false,true,false);say(has3D?'3D AND EFFECTS PAUSED FOR SPEED · TAP 3D OR ✺ TO TURN ON':'EFFECTS PAUSED FOR SPEED · TAP ✺ TO TURN ON');},2000);}

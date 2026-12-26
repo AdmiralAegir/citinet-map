@@ -87,7 +87,7 @@ D.places.forEach(p=>{const s=LM[p.id]||[[0,0,34,28,p.lon<-73.93&&p.lat>40.7?M:0,
   landmarks[p.id]=s.map(b=>b.map(v=>typeof v==='number'?Math.round(v*10)/10:v));const [x,y]=xy([p.lon,p.lat]);disc(x,y,Math.max(...s.map(b=>Math.hypot(b[0],b[1])+Math.max(b[2],b[3])*.55))+4);});
 /* the landmarks in data.js: their models are in landmark-models.mjs */
 const r1=v=>typeof v!=='number'?v:Math.abs(v)<3?Math.round(v*100)/100:Math.round(v*10)/10;
-const ALONE={'governors-island':1300,'statue-of-liberty':260,'embers-rikers':620,'kennedy-skyport':900,'laguardia':420,'unisphere':260,'fresh-kills':500,'yankee-stadium':170,'washington-arch':90};// metres kept free of ordinary buildings around it
+const ALONE={'governors-island':760,'statue-of-liberty':260,'embers-rikers':620,'kennedy-skyport':900,'laguardia':420,'unisphere':260,'fresh-kills':500,'yankee-stadium':170,'washington-arch':90};// metres kept free of ordinary buildings around it
 (D.landmarks||[]).forEach(l=>{const m=MODELS[l.id]?MODELS[l.id](l):[[0,0,50,40,M,0,120,'b'],[0,0,53,43,M,116,121,'a']];if(!MODELS[l.id])console.warn('no model yet for',l.id,'(it gets a plain tower)');
   landmarks[l.id]=m.map(b=>b.map(r1));const [x,y]=xy([l.lon,l.lat]);if(ALONE[l.id])disc(x,y,ALONE[l.id]);
   // keep the ground under it free of other buildings; long shapes such as bridges are cleared piece by piece
@@ -136,6 +136,27 @@ for(let pass=0;pass<4;pass++)for(const [a,b,l,half] of segs){
       const tall=!small&&rnd()<q.tall[0],H=small?q.infill[3]:q.h,h=tall?q.tall[1]+(q.tall[2]-q.tall[1])*rnd()**1.6:H[0]+(H[1]-H[0])*rnd()**1.4;
       n[z]++;out.push([Math.round(cx),Math.round(cy),Math.round(w),Math.round(d),Math.round(ang*180/Math.PI+(side<0?540:360))%360,Math.round(h),ids.indexOf(z)]);u+=w+q.gap;}
     else u+=11;}}}
+/* rows of low houses and workshops: they close the gaps along the streets. Depth up to 14 m means "row" to ground3d.js */
+const lots=[],closeBy=(x,y,m)=>Math.min(...hot.map(h=>Math.hypot(h[0]-x,h[1]-y)))<m;
+const near2=(x,y)=>Math.min(...hot.map(h=>Math.hypot(h[0]-x,h[1]-y))),byHot=segs.map(q=>[near2((q[0][0]+q[1][0])/2,(q[0][1]+q[1][1])/2),q]).sort((a,b)=>a[0]-b[0]).map(q=>q[1]);
+// land just outside a zone's drawn border still belongs to it here
+{let edge=[];for(let i=0;i<zone.length;i++)if(zone[i])edge.push(i);for(let k=0;k<140&&edge.length;k++){const next=[];for(const i of edge)for(const j of [i-1,i+1,i-W,i+W])if(j>=0&&j<zone.length&&!zone[j]&&open0[j]){zone[j]=zone[i];next.push(j);}edge=next;}}
+{const ROWS={northwall:3000,grid:6400,scrapwick:900,harborline:1300,neonward:350,verge:200,velvet:160},n={};
+for(const len of [105,60,30])for(const [a,b,l,half] of byHot){const ang=Math.atan2(b[1]-a[1],b[0]-a[0]),c=Math.cos(ang),s=Math.sin(ang);for(const side of [1,-1])for(let u=7;u<l-len*.8-6;){
+  const w=Math.min(len*(.85+.3*rnd()),l-u-6),d=11+rnd()*3,off=half+3.6+d/2,cx=a[0]+c*(u+w/2)-s*side*off,cy=a[1]+s*(u+w/2)+c*side*off,ix=Math.floor((cx-X0)/R),iy=Math.floor((cy-Y0)/R),z=ids[zone[iy*W+ix]-1];
+  if(!ROWS[z]||(n[z]||0)>=ROWS[z]||rnd()<.12){u+=40;continue;}
+  if(test(cx,cy,w,d,c,s,i=>free[i]&&ids[zone[i]-1]===z)){test(cx,cy,w+2,d+6,c,s,i=>{free[i]=0;return true;});n[z]=(n[z]||0)+1;lots.push([Math.round(cx),Math.round(cy),Math.round(w),Math.min(14,Math.round(d)),Math.round(ang*180/Math.PI+(side<0?540:360))%360,ids.indexOf(z)]);u+=w+5;}else u+=12;}}
+console.log('rows',JSON.stringify(n));}
+/* open lots: pieces of free ground along the streets, for squares, courts, markets and gardens (ground3d.js decides which) */
+const LOTS={crownspine:420,ledger:160,neonward:420,velvet:420,northwall:900,scrapwick:800,harborline:500,grid:4200,verge:350},got={};
+for(const pass of [0,1,2])for(const [a,b,l,half] of byHot){const ang=Math.atan2(b[1]-a[1],b[0]-a[0]),c=Math.cos(ang),s=Math.sin(ang);for(const side of [1,-1])for(let u=8;u<l-18;){
+  const w=[44,32,20][pass]*(.85+.3*rnd()),d=[28,22,15][pass]*(.85+.3*rnd()),off=half+3.4+d/2,cx=a[0]+c*(u+w/2)-s*side*off,cy=a[1]+s*(u+w/2)+c*side*off,ix=Math.floor((cx-X0)/R),iy=Math.floor((cy-Y0)/R),z=ids[zone[iy*W+ix]-1];
+  if(!z||(got[z]||0)>=LOTS[z]*[.35,.7,1][pass]||rnd()<.35){u+=30;continue;}
+  if(z==='grid'&&!closeBy(cx,cy,2600)){u+=60;continue;}
+  if(u+w<l-6&&test(cx,cy,w,d,c,s,i=>free[i]&&ids[zone[i]-1]===z)){test(cx,cy,w+4,d+4,c,s,i=>{free[i]=0;return true;});got[z]=(got[z]||0)+1;lots.push([Math.round(cx),Math.round(cy),Math.round(w),Math.round(d),Math.round(ang*180/Math.PI+(side<0?540:360))%360,ids.indexOf(z)]);u+=w+8;}else u+=14;}}
+/* big empty fields away from any street: rail yards, tanks, solar parks. Depth over 50 m means "field" */
+{const F={scrapwick:420,harborline:300,grid:700,northwall:120,verge:160},n={};for(let y=Y0+80;y<Y0+H*R-80;y+=70)for(let x=X0+80;x<X0+W*R-80;x+=70){const i=Math.floor((y-Y0)/R)*W+Math.floor((x-X0)/R),z=ids[zone[i]-1];if(!F[z]||(n[z]||0)>=F[z]||(z==='grid'&&!closeBy(x,y,6500)))continue;
+  if(test(x,y,58,58,1,0,k=>free[k]&&ids[zone[k]-1]===z)){test(x,y,60,60,1,0,k=>{free[k]=0;return true;});n[z]=(n[z]||0)+1;lots.push([Math.round(x),Math.round(y),58,58,0,ids.indexOf(z)]);}}console.log('fields',JSON.stringify(n));}
 /* skybridges between neighbouring towers: [zone, x, y, length, turn, height] */
 const BRIDGE={crownspine:[230,46],ledger:[210,14],neonward:[105,26]};const bridges=[];
 for(const [z,[min,max]] of Object.entries(BRIDGE)){const T=out.filter(b=>ids[b[6]]===z&&b[5]>=min),used=new Set();let k=0;
@@ -143,7 +164,8 @@ for(const [z,[min,max]] of Object.entries(BRIDGE)){const T=out.filter(b=>ids[b[6
   bridges.push([z,Math.round((a[0]+b[0])/2),Math.round((a[1]+b[1])/2),Math.round(Math.hypot(a[0]-b[0],a[1]-b[1])),Math.round(Math.atan2(b[1]-a[1],b[0]-a[0])*180/Math.PI),Math.round(Math.min(a[5],b[5])*(.3+.1*(k%3)))]);}}
 out.sort((a,b)=>Math.floor(a[1]/800)-Math.floor(b[1]/800)||a[0]-b[0]);
 let px=0,py=0;const flat=[];out.forEach(b=>{flat.push(b[0]-px,b[1]-py,...b.slice(2));px=b[0];py=b[1];});
-const js='/* Invented 2076 buildings. Built by tools/build-buildings.mjs; do not edit. */\nwindow.CITINET_BUILDINGS='+JSON.stringify({o:[LON0,LAT0],zones:ids,b:flat,landmarks,runs,mega,bridges})+';\n';
+lots.sort((a,b)=>Math.floor(a[1]/800)-Math.floor(b[1]/800)||a[0]-b[0]);px=py=0;const flatLots=[];lots.forEach(b=>{flatLots.push(b[0]-px,b[1]-py,...b.slice(2));px=b[0];py=b[1];});
+const js='/* Invented 2076 buildings. Built by tools/build-buildings.mjs; do not edit. */\nwindow.CITINET_BUILDINGS='+JSON.stringify({o:[LON0,LAT0],zones:ids,b:flat,lots:flatLots,landmarks,runs,mega,bridges})+';\n';
 fs.writeFileSync(path.join(ROOT,'buildings.js'),js);
-console.log('mega',Object.keys(MEGA).map(z=>z+':'+mega.filter(m=>m[1]===z).length).join(),'bridges',bridges.length);
+console.log('mega',Object.keys(MEGA).map(z=>z+':'+mega.filter(m=>m[1]===z).length).join(),'bridges',bridges.length,'lots',lots.length,JSON.stringify(got));
 console.log(n,'total',out.length,'runs',runs.map(r=>r.id+':'+r.s.length).join(),(js.length/1e6).toFixed(2)+' MB');
