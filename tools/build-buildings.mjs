@@ -42,6 +42,7 @@ G.land.features.forEach(f=>polys(f.geometry).forEach(p=>fillPoly(p,i=>free[i]=1)
 const ids=Object.keys(RECIPE);
 G.districts.features.forEach(f=>{const z=ids.indexOf(f.properties.id)+1;polys(f.geometry).forEach(p=>fillPoly(p,i=>zone[i]=z));});
 G.parks.features.forEach(f=>polys(f.geometry).forEach(p=>fillPoly(p,i=>free[i]=0)));
+const open0=free.slice();// land without parks, before the streets are cut out: megabuildings may stand over a street
 function disc(x,y,r){const n=Math.ceil(r/R),cx=Math.floor((x-X0)/R),cy=Math.floor((y-Y0)/R);for(let j=-n;j<=n;j++)for(let i=-n;i<=n;i++)if((i*i+j*j)*R*R<=r*r&&cx+i>=0&&cx+i<W&&cy+j>=0&&cy+j<H)free[(cy+j)*W+cx+i]=0;}
 const HALF={minor:6,major:11,exwy:17,bridge:14};const segs=[];
 ST.features.forEach(f=>parts(f.geometry).forEach(c=>{const p=c.map(xy);for(let i=1;i<p.length;i++){const a=p[i-1],b=p[i],l=Math.hypot(b[0]-a[0],b[1]-a[1]);if(l<1)continue;const h=HALF[f.properties.k];
@@ -82,6 +83,25 @@ const H0={corp:220,clinic:30,club:36,bar:24,food:14,civic:36,media:60,workshop:1
 const landmarks={};
 D.places.forEach(p=>{const s=LM[p.id]||[[0,0,34,28,p.lon<-73.93&&p.lat>40.7?M:0,0,H0[p.type]||18,'b'],[0,0,37,31,p.lon<-73.93&&p.lat>40.7?M:0,H0[p.type]||18,(H0[p.type]||18)+4,'c']];
   landmarks[p.id]=s.map(b=>b.map(v=>typeof v==='number'?Math.round(v*10)/10:v));const [x,y]=xy([p.lon,p.lat]);disc(x,y,Math.max(...s.map(b=>Math.hypot(b[0],b[1])+Math.max(b[2],b[3])*.55))+4);});
+/* megabuildings: big shapes you can navigate by. None of them is a listed place. n: how many · kind: the shape (drawn in city3d.js) · h: height · apart: metres between them */
+const MEGA={
+  crownspine:{n:7, kind:'twin', h:[430,640],apart:620},
+  ledger:    {n:3, kind:'twin', h:[360,480],apart:420},
+  neonward:  {n:6, kind:'sign', h:[190,290],apart:560},
+  velvet:    {n:4, kind:'sign', h:[140,200],apart:650},
+  northwall: {n:6, kind:'block',h:[170,240],apart:1100},
+  scrapwick: {n:5, kind:'works',h:[110,170],apart:1100},
+  harborline:{n:4, kind:'works',h:[100,150],apart:900},
+  grid:      {n:16,kind:'block',h:[280,430],apart:1900}
+};
+const mega=[];
+{const spots=D.places.map(p=>xy([p.lon,p.lat])),hoods=D.neighborhoods.map(n=>xy([n.lon,n.lat]));
+ const dry=(x,y,r,z)=>{for(let a=0;a<16;a++)for(const k of [0,.5,1]){const i=Math.floor((y+Math.sin(a*Math.PI/8)*r*k-Y0)/R)*W+Math.floor((x+Math.cos(a*Math.PI/8)*r*k-X0)/R);if(!open0[i]||ids[zone[i]-1]!==z)return false;}return true;};
+ for(const [z,m] of Object.entries(MEGA)){const zi=ids.indexOf(z)+1;let x1=W,x2=0,y1=H,y2=0;for(let y=0;y<H;y+=8)for(let x=0;x<W;x+=8)if(zone[y*W+x]===zi){x1=Math.min(x1,x);x2=Math.max(x2,x);y1=Math.min(y1,y);y2=Math.max(y2,y);}
+  const mine=[];for(let t=0;t<60000&&mine.length<m.n;t++){const x=X0+(x1+(x2-x1)*rnd())*R,y=Y0+(y1+(y2-y1)*rnd())*R;
+   if(!dry(x,y,80,z)||spots.some(s=>Math.hypot(s[0]-x,s[1]-y)<210)||mine.some(s=>Math.hypot(s[0]-x,s[1]-y)<m.apart))continue;
+   if(z==='grid'&&!hoods.some(h=>Math.hypot(h[0]-x,h[1]-y)<2600))continue;
+   mine.push([x,y]);const lon=LON0+x/MX;mega.push([m.kind,z,Math.round(x),Math.round(y),lon<-73.93?29:Math.round(rnd()*8)*10,Math.round(pick(m.h))]);disc(x,y,78);}}}
 // structures that run through the city: the flood wall and the dead expressway
 const runs=[];
 {const wall=D.places.find(p=>p.id==='wall-line');const [wx,wy]=xy([wall.lon,wall.lat]);
@@ -107,8 +127,14 @@ for(let pass=0;pass<4;pass++)for(const [a,b,l,half] of segs){
       const tall=rnd()<q.tall[0],h=tall?q.tall[1]+(q.tall[2]-q.tall[1])*rnd()**1.6:q.h[0]+(q.h[1]-q.h[0])*rnd()**1.4;
       n[z]++;out.push([Math.round(cx),Math.round(cy),Math.round(w),Math.round(d),Math.round(ang*180/Math.PI+360)%180,Math.round(h),ids.indexOf(z)]);u+=w+q.gap;}
     else u+=11;}}}
+/* skybridges between neighbouring towers: [zone, x, y, length, turn, height] */
+const BRIDGE={crownspine:[230,46],ledger:[210,14],neonward:[105,26]};const bridges=[];
+for(const [z,[min,max]] of Object.entries(BRIDGE)){const T=out.filter(b=>ids[b[6]]===z&&b[5]>=min),used=new Set();let k=0;
+ for(const a of T){if(k>=max)break;if(used.has(a))continue;const b=T.find(b=>{const l=Math.hypot(a[0]-b[0],a[1]-b[1]);return b!==a&&!used.has(b)&&l>65&&l<170;});if(!b)continue;used.add(a);used.add(b);k++;
+  bridges.push([z,Math.round((a[0]+b[0])/2),Math.round((a[1]+b[1])/2),Math.round(Math.hypot(a[0]-b[0],a[1]-b[1])),Math.round(Math.atan2(b[1]-a[1],b[0]-a[0])*180/Math.PI),Math.round(Math.min(a[5],b[5])*(.3+.1*(k%3)))]);}}
 out.sort((a,b)=>Math.floor(a[1]/800)-Math.floor(b[1]/800)||a[0]-b[0]);
 let px=0,py=0;const flat=[];out.forEach(b=>{flat.push(b[0]-px,b[1]-py,...b.slice(2));px=b[0];py=b[1];});
-const js='/* Invented 2076 buildings. Built by tools/build-buildings.mjs; do not edit. */\nwindow.CITINET_BUILDINGS='+JSON.stringify({o:[LON0,LAT0],zones:ids,b:flat,landmarks,runs})+';\n';
+const js='/* Invented 2076 buildings. Built by tools/build-buildings.mjs; do not edit. */\nwindow.CITINET_BUILDINGS='+JSON.stringify({o:[LON0,LAT0],zones:ids,b:flat,landmarks,runs,mega,bridges})+';\n';
 fs.writeFileSync(path.join(ROOT,'buildings.js'),js);
+console.log('mega',Object.keys(MEGA).map(z=>z+':'+mega.filter(m=>m[1]===z).length).join(),'bridges',bridges.length);
 console.log(n,'total',out.length,'runs',runs.map(r=>r.id+':'+r.s.length).join(),(js.length/1e6).toFixed(2)+' MB');

@@ -9,10 +9,10 @@
 <meta property="og:title" content="CitiNet // NYC Zone Map">
 <meta property="og:description" content="New York, 2076. Nine zones, indexed for public access.">
 <meta property="og:type" content="website">
-<meta property="og:image" content="https://YOUR-GITHUB-NAME.github.io/citinet-map/preview.png">
+<meta property="og:image" content="https://admiralaegir.github.io/citinet-map/preview.png">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#040912">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' fill='%23040912'/%3E%3Cpath d='M4 12 12 4 20 12 12 20Z' fill='none' stroke='%235ac9e6' stroke-width='1.6'/%3E%3Ccircle cx='12' cy='12' r='3' fill='%23ff3fa4'/%3E%3C/svg%3E">
+<link rel="icon" type="image/png" href="img/nyc-emblem-64.png">
 <link rel="stylesheet" href="lib/maplibre-gl.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
@@ -39,7 +39,9 @@ button,input{font:inherit;color:inherit}
 .maplibregl-cooperative-gesture-screen{font-family:var(--mono)!important;letter-spacing:.08em;background:rgba(4,9,18,.72)!important;color:var(--chrome)!important}
 /* top bar */
 .top{position:absolute;top:0;left:0;right:0;display:flex;align-items:center;gap:12px;padding:8px 12px;background:linear-gradient(rgba(4,9,18,.96),rgba(4,9,18,.82));border-bottom:1px solid var(--line);z-index:5}
-.brand{display:flex;flex-direction:column;line-height:1}
+.brand{display:flex;align-items:center;gap:9px;line-height:1}
+.brand div{display:flex;flex-direction:column}
+.brand img{width:38px;height:38px;flex:none}
 .brand b{font-weight:700;letter-spacing:.3em;color:var(--chrome);font-size:17px}
 .brand span{font-family:var(--mono);font-size:9.5px;color:var(--dim);letter-spacing:.16em;margin-top:3px}
 .brand span i{font-style:normal;color:var(--new)}
@@ -126,6 +128,7 @@ h2{margin:2px 0 4px;font-size:27px;line-height:1.05;letter-spacing:.03em;font-we
 @media (max-width:900px){.brand span{display:none}}
 .brand span{white-space:nowrap}
 @media (max-width:700px){
+  .brand{gap:7px}.brand img{width:32px;height:32px}.brand b{font-size:14px;letter-spacing:.18em}
   .coords{display:none}
   .brand span{display:none}
   .searchbox{flex:1}
@@ -160,7 +163,7 @@ h2.glitch{animation:glitch .42s steps(2,end) 1}
 @keyframes lock{from{transform:translate(var(--dx),var(--dy));opacity:0}to{transform:none;opacity:1}}
 @keyframes fadein{to{opacity:1}}
 /* boot */
-.boot{position:absolute;inset:0;z-index:20;background:#03070e;display:flex;align-items:center;justify-content:center;font-family:var(--mono);color:var(--chrome);cursor:pointer;transition:opacity .35s}
+.boot{position:absolute;inset:0;z-index:20;background:#03070e;display:flex;flex-direction:column;gap:26px;align-items:center;justify-content:center;font-family:var(--mono);color:var(--chrome);cursor:pointer;transition:opacity .35s}
 .boot.out{opacity:0;pointer-events:none}
 .boot[hidden]{display:none}
 .boot pre{margin:0;font-family:inherit;font-size:12.5px;line-height:1.7;letter-spacing:.12em;min-width:300px}
@@ -201,10 +204,10 @@ h2.glitch{animation:glitch .42s steps(2,end) 1}
 <div id="map" role="application" aria-label="Interactive map of New York City's nine CitiNet zones"></div>
 <div class="hud-vignette"></div><div class="hud-scan"></div>
 <div class="coords" id="coords">GRID <b>H14</b> · <span id="ll">40.7410 N  73.9680 W</span></div>
-<div class="boot" id="boot" hidden><pre id="bootlog"></pre><small>CLICK TO SKIP</small></div>
+<div class="boot" id="boot" hidden><img src="img/nyc-emblem.webp" alt="" width="150" height="150"><pre id="bootlog"></pre><small>CLICK TO SKIP</small></div>
 
 <div class="top">
-  <div class="brand"><b>CITINET</b><span>NYC ZONE MAP v9 · <i id="stamp"></i></span></div>
+  <div class="brand"><img src="img/nyc-emblem.webp" alt="" width="38" height="38"><div><b>CITINET</b><span>NYC ZONE MAP v9 · <i id="stamp"></i></span></div></div>
   <div class="searchbox">
     <input id="q" type="search" placeholder="SEARCH PLACES, STATIONS, ZONES  ( / )" autocomplete="off" aria-label="Search the map">
     <div class="results" id="results"></div>
