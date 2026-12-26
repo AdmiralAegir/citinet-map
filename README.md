@@ -16,7 +16,10 @@ The player-facing city map for Cyberpunk NYC, built to be embedded in the CitiNe
 | `geo.js` | Coastline, zone shapes, subway, city lights (generated from NYC Open Data and MTA data) | No |
 | `streets.js` | Every street in the city (NYC street centerline data); also used to find street corners | No |
 | `guide.js` | The zone sign at the top, directions in words, and the markers people place | No |
-| `buildings.js`, `city3d.js` | The invented 2076 buildings, and the script that draws them | No (recipe per zone in `tools/build-buildings.mjs`) |
+| `buildings.js` | Where the invented 2076 buildings stand and how tall they are | No (recipe per zone in `tools/build-buildings.mjs`) |
+| `city3d.js` | What they look like: wall and light colours per zone (`ZONE` at the top), building styles, landmarks, adverts and company signs | Rarely |
+| `render3d.js` | Draws them on the graphics card: windows, neon, haze | No |
+| `register.js` | The name, address and details you get when you tap an ordinary building. Lines per zone at the top | Yes, add lines when you like |
 | `roads.js`, `routes.js` | The route network, and the route planner (speeds and waits at the top of `routes.js`) | Rarely |
 | `img/` | Zone logos: `logo-<zone>.webp` on the map, `logo-<zone>-detail.webp` in the side panel | Replace a file to change a logo |
 | `fonts.js` | Map label fonts (Rajdhani, Share Tech Mono) | No |
@@ -62,11 +65,13 @@ The ✺ button switches the moving trains, ferries, traffic and city glow on or 
 
 ## 3D and routes
 
-The **3D** button switches the buildings on or off. If a computer can't keep up, the map turns 3D and effects off by itself for that visit.
+The **3D** button switches the buildings on or off. If a device can't keep up, the map first draws a simpler city, and if that isn't enough it turns 3D and effects off for that visit. On a phone you can turn the city with two fingers; the compass turns it back.
 The yellow route button plans a trip between two places or points by car, transit, on foot or by AV, by day or at night. Known checkpoints and the minutes they add are in `data.js` under `checkpoints`.
 **Landmarks** are the `landmarks` list in `data.js`: a name, a spot, a tag and a short text. Each one has a 3D model in `tools/landmark-models.mjs`; one without a model gets a plain tower. Run `node tools/build-buildings.mjs` after adding or moving one.
 
 **Markers** (crew tokens and pins) are saved in the browser of the person who places them, never in this repository. COPY LINK WITH MARKERS puts them in the link itself.
+
+**Ordinary buildings** can be tapped too. Their names, addresses and details are filler from `register.js`: the same building always gives the same answer, until its spot or its lines change. **TIME FOR THE CREW** shows how long each crew member needs to get there by car, from home or from their marker.
 
 After changing the street, zone or place data by hand, rebuild with `node tools/build-buildings.mjs` and `node tools/build-roads.mjs`. A place added by a session file works right away; it only gets its own building after a rebuild.
 

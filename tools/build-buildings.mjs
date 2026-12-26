@@ -11,6 +11,7 @@ const ctx={window:{}};vm.createContext(ctx);
 for(const f of ['streets.js','geo.js','data.js'])vm.runInContext(fs.readFileSync(path.join(ROOT,f),'utf8'),ctx);
 const {CITINET_STREETS:ST,CITINET_GEO:G,CITINET:D}=ctx.window;
 
+// infill: share of smaller buildings, with their own width, depth and height
 // count: how many · w/d: footprint in metres · h: usual height · tall: chance of a tower, and its height · gap: free space around it
 const RECIPE={
   crownspine:{count:3000,w:[45,85],d:[40,62],h:[55,170],tall:[.1,280,520],gap:5},
@@ -20,7 +21,7 @@ const RECIPE={
   northwall: {count:3600,w:[34,78],d:[22,34],h:[18,42], tall:[.03,80,130],gap:8},
   scrapwick: {count:3400,w:[40,92],d:[32,64],h:[8,24],  tall:[.02,60,120],gap:8},
   harborline:{count:1700,w:[44,105],d:[28,48],h:[9,24], tall:[.02,60,110],gap:8},
-  grid:      {count:7200,w:[62,125],d:[30,48],h:[45,125],tall:[.06,170,260],gap:16},
+  grid:      {count:20000,w:[52,112],d:[28,46],h:[45,125],tall:[.035,170,260],gap:10,infill:[.62,[24,60],[18,30],[9,26]]},
   verge:     {count:1800,w:[18,44],d:[16,30],h:[6,18],  tall:[.01,40,70],gap:14}
 };
 let seed=2076;const rnd=()=>{seed=(seed+0x6D2B79F5)|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};
@@ -85,7 +86,7 @@ const landmarks={};
 D.places.forEach(p=>{const s=LM[p.id]||[[0,0,34,28,p.lon<-73.93&&p.lat>40.7?M:0,0,H0[p.type]||18,'b'],[0,0,37,31,p.lon<-73.93&&p.lat>40.7?M:0,H0[p.type]||18,(H0[p.type]||18)+4,'c']];
   landmarks[p.id]=s.map(b=>b.map(v=>typeof v==='number'?Math.round(v*10)/10:v));const [x,y]=xy([p.lon,p.lat]);disc(x,y,Math.max(...s.map(b=>Math.hypot(b[0],b[1])+Math.max(b[2],b[3])*.55))+4);});
 /* the landmarks in data.js: their models are in landmark-models.mjs */
-const r1=v=>typeof v==='number'?Math.round(v*10)/10:v;
+const r1=v=>typeof v!=='number'?v:Math.abs(v)<3?Math.round(v*100)/100:Math.round(v*10)/10;
 const ALONE={'governors-island':1300,'statue-of-liberty':260,'embers-rikers':620,'kennedy-skyport':900,'laguardia':420,'unisphere':260,'fresh-kills':500,'yankee-stadium':170,'washington-arch':90};// metres kept free of ordinary buildings around it
 (D.landmarks||[]).forEach(l=>{const m=MODELS[l.id]?MODELS[l.id](l):[[0,0,50,40,M,0,120,'b'],[0,0,53,43,M,116,121,'a']];if(!MODELS[l.id])console.warn('no model yet for',l.id,'(it gets a plain tower)');
   landmarks[l.id]=m.map(b=>b.map(r1));const [x,y]=xy([l.lon,l.lat]);if(ALONE[l.id])disc(x,y,ALONE[l.id]);
@@ -128,12 +129,12 @@ for(let pass=0;pass<4;pass++)for(const [a,b,l,half] of segs){
   for(const side of [1,-1]){let u=6+rnd()*20;while(u<l-14){
     const px=a[0]+c*u-s*side*(half+16),py=a[1]+s*u+c*side*(half+16);const ix=Math.floor((px-X0)/R),iy=Math.floor((py-Y0)/R);const z=ids[zone[iy*W+ix]-1];
     if(!z||n[z]>=RECIPE[z].count){u+=60;continue;}
-    const q=RECIPE[z];let w=pick(q.w)*(1-pass*.14),d=pick(q.d)*(1-pass*.14);
-    if(['grid','verge','northwall'].includes(z)&&pass<2){const m=Math.min(...hot.map(h=>Math.hypot(h[0]-px,h[1]-py)));if(rnd()>(m<1500?.9:m<3000?.4:.17)){u+=w+q.gap;continue;}}
+    const q=RECIPE[z],small=q.infill&&rnd()<q.infill[0];let w=pick(small?q.infill[1]:q.w)*(1-pass*.14),d=pick(small?q.infill[2]:q.d)*(1-pass*.14);
+    if(['grid','verge','northwall'].includes(z)&&pass<2){const m=Math.min(...hot.map(h=>Math.hypot(h[0]-px,h[1]-py)));if(rnd()>(z==='grid'?(m<1500?1:m<3000?.7:.4):m<1500?.9:m<3000?.4:.17)){u+=w+q.gap;continue;}}
     const off=half+3+d/2,cx=a[0]+c*(u+w/2)-s*side*off,cy=a[1]+s*(u+w/2)+c*side*off;
     if(test(cx,cy,w,d,c,s,i=>free[i]&&ids[zone[i]-1]===z)){test(cx,cy,w+q.gap,d+q.gap,c,s,i=>{free[i]=0;return true;});
-      const tall=rnd()<q.tall[0],h=tall?q.tall[1]+(q.tall[2]-q.tall[1])*rnd()**1.6:q.h[0]+(q.h[1]-q.h[0])*rnd()**1.4;
-      n[z]++;out.push([Math.round(cx),Math.round(cy),Math.round(w),Math.round(d),Math.round(ang*180/Math.PI+360)%180,Math.round(h),ids.indexOf(z)]);u+=w+q.gap;}
+      const tall=!small&&rnd()<q.tall[0],H=small?q.infill[3]:q.h,h=tall?q.tall[1]+(q.tall[2]-q.tall[1])*rnd()**1.6:H[0]+(H[1]-H[0])*rnd()**1.4;
+      n[z]++;out.push([Math.round(cx),Math.round(cy),Math.round(w),Math.round(d),Math.round(ang*180/Math.PI+(side<0?540:360))%360,Math.round(h),ids.indexOf(z)]);u+=w+q.gap;}
     else u+=11;}}}
 /* skybridges between neighbouring towers: [zone, x, y, length, turn, height] */
 const BRIDGE={crownspine:[230,46],ledger:[210,14],neonward:[105,26]};const bridges=[];

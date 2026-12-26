@@ -55,34 +55,39 @@ function clean(o){const r={crew:{},pins:[]};if(!o||typeof o!=='object')return r;
   (Array.isArray(o.pins)?o.pins:[]).slice(0,40).forEach((p,i)=>{if(p&&okLL(p.p)&&TYPES[p.t])r.pins.push({id:'pin-'+Date.now().toString(36)+i+Math.floor(Math.random()*1e4),t:p.t,n:String(p.n||'').slice(0,40),p:[+p.p[0].toFixed(5),+p.p[1].toFixed(5)]});});return r;}
 try{S=clean(JSON.parse(localStorage.getItem('cn-markers')||'null'));}catch(_){}
 const save=()=>{try{localStorage.setItem('cn-markers',JSON.stringify(S));saved=true;}catch(_){saved=false;}};
-const live=new Map();let open=null,offer=null;
+let open=null,offer=null;
 const pinName=p=>p.n||TYPES[p.t][0][0]+TYPES[p.t][0].slice(1).toLowerCase();
-function put(id,ll,cls,color,inner,label){let m=live.get(id);if(!m){const el=document.createElement('button');el.className='mk '+cls;el.addEventListener('click',e=>{e.stopPropagation();if(m.dragged)return;show(id);});
-    m=new maplibregl.Marker({element:el,anchor:cls==='pin'?'bottom':'center',draggable:true}).setLngLat(ll).addTo(map);
-    m.on('dragstart',()=>{m.dragged=true;el.classList.add('drag');});
-    m.on('dragend',()=>{el.classList.remove('drag');setTimeout(()=>m.dragged=false,60);const p=m.getLngLat(),q=[+p.lng.toFixed(5),+p.lat.toFixed(5)];if(S.crew[id])S.crew[id]=q;else{const x=S.pins.find(x=>x.id===id);if(x)x.p=q;}save();if(open===id||open==='all')panel(open);CN.route&&CN.route.moved(id);});
-    live.set(id,m);}
-  m.setLngLat(ll);const el=m.getElement();el.style.setProperty('--c',color);el.innerHTML=inner+`<em>${esc(label)}</em>`;el.setAttribute('aria-label',label);}
 const glyph=t=>`<svg viewBox="0 0 24 24"><path d="${TYPES[t][2]}"/></svg>`;
-function draw(){const keep=new Set();D.homes.forEach(h=>{const p=S.crew[h.id];if(p){keep.add(h.id);put(h.id,p,'crew',h.color,`<b>${esc(h.pc[0])}</b>`,h.pc);}});
-  S.pins.forEach(x=>{keep.add(x.id);put(x.id,x.p,'pin',TYPES[x.t][1],`<b>${glyph(x.t)}</b>`,pinName(x));});
-  live.forEach((m,id)=>{if(!keep.has(id)){m.remove();live.delete(id);}});}
+// markers are part of the map itself: the same six-sided pin as the listed places, dark inside, a size smaller, and underneath them
+const HEX='M36 6 58.5 19 58.5 45 36 58 13.5 45 13.5 19Z',pinSVG=(c,inner)=>`<svg xmlns="http://www.w3.org/2000/svg" width="72" height="88" viewBox="0 0 72 88"><path d="M36 56V80" stroke="#01050b" stroke-width="6" stroke-linecap="round"/><path d="M36 56V80" stroke="${c}" stroke-width="2.6" stroke-linecap="round"/><circle cx="36" cy="82" r="4.6" fill="${c}" stroke="#01050b" stroke-width="2.5"/><path d="${HEX}" fill="none" stroke="#01050b" stroke-width="9" stroke-linejoin="round"/><path d="${HEX}" fill="#071425" stroke="${c}" stroke-width="3.4" stroke-linejoin="round"/>${inner}</svg>`;
+const image=(id,svg)=>new Promise(ok=>{const i=new Image();i.onload=()=>{if(!map.hasImage(id))map.addImage(id,i,{pixelRatio:2});ok();};i.onerror=ok;i.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);});
+Object.keys(TYPES).forEach(t=>image('mine-'+t,pinSVG(TYPES[t][1],`<g transform="translate(19.8 15.8) scale(1.35)" fill="none" stroke="${TYPES[t][1]}" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="${TYPES[t][2]}"/></g>`)));
+D.homes.forEach(h=>image('mine-'+h.id,pinSVG(h.color,`<text x="36" y="42.5" text-anchor="middle" font-family="Rajdhani,Arial,sans-serif" font-weight="700" font-size="30" fill="${h.color}">${esc(h.pc[0])}</text>`)));
+map.addSource('mine',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
+const zm=(...a)=>['interpolate',['linear'],['zoom'],...a];
+map.addLayer({id:'mine',type:'symbol',source:'mine',layout:{'icon-image':['get','img'],'icon-anchor':'bottom','icon-size':zm(9,.5,11.3,.72,14,.9,16.5,1.1),'icon-offset':['case',['==',['get','aside'],1],['literal',[-36,0]],['literal',[0,0]]],'icon-allow-overlap':true,'icon-ignore-placement':true,
+  'text-field':['step',['zoom'],'',12.6,['get','name']],'text-font':['Rajdhani SemiBold'],'text-size':zm(12.6,11.5,16,13),'text-variable-anchor-offset':['literal',['top',[0,.3],'right',[-1.3,-1.8],'left',[1.3,-1.8]]],'text-justify':'auto','text-optional':true,'text-max-width':12},
+  paint:{'text-color':['get','c'],'text-halo-color':'#02060d','text-halo-width':2}},'cluster-glow');
+const all=()=>[...D.homes.filter(h=>S.crew[h.id]).map(h=>({id:h.id,p:S.crew[h.id],c:h.color,img:'mine-'+h.id,name:h.pc})),...S.pins.map(x=>({id:x.id,p:x.p,c:TYPES[x.t][1],img:'mine-'+x.t,name:pinName(x)}))];
+const spot=[...D.places,...D.homes].map(x=>[x.lon,x.lat]);
+function draw(moving){map.getSource('mine').setData({type:'FeatureCollection',features:all().map(m=>{const p=moving&&moving.id===m.id?moving.p:m.p;return {type:'Feature',properties:{id:m.id,c:m.c,img:m.img,name:m.name,aside:!(moving&&moving.id===m.id)&&spot.some(q=>gap(q,p)<45)?1:0},geometry:{type:'Point',coordinates:p}};})});}
 // the middle of the part of the map you can see (the panel covers the rest)
 function seen(){const p=CN.visible(),b=map.getContainer();return map.unproject([(p.left+b.clientWidth-p.right)/2,(p.top+b.clientHeight-p.bottom)/2]);}
 // ...a little to the side if a marker already stands there
-const mid=()=>{let c=seen();const all=[...live.values()].map(m=>map.project(m.getLngLat()));for(let i=0;i<8;i++){const a=map.project(c);if(!all.some(b=>Math.hypot(a.x-b.x,a.y-b.y)<44))break;a.x+=50;c=map.unproject(a);}return [+c.lng.toFixed(5),+c.lat.toFixed(5)];};
-function add(t,p){if(S.pins.length>=40)return;const x={id:'pin-'+Date.now().toString(36)+Math.floor(Math.random()*1e4),t,n:'',p};S.pins.push(x);save();draw();return x;}
+const mid=()=>{let c=seen();const near=all().map(m=>map.project(m.p));for(let i=0;i<8;i++){const a=map.project(c);if(!near.some(b=>Math.hypot(a.x-b.x,a.y-b.y)<44))break;a.x+=50;c=map.unproject(a);}return [+c.lng.toFixed(5),+c.lat.toFixed(5)];};
+function add(t,p,n=''){if(S.pins.length>=40)return;const x={id:'pin-'+Date.now().toString(36)+Math.floor(Math.random()*1e4),t,n,p};S.pins.push(x);save();draw();return x;}
 const link=()=>location.href.split('#')[0]+'#markers='+btoa(unescape(encodeURIComponent(JSON.stringify({crew:S.crew,pins:S.pins.map(({t,n,p})=>({t,n,p}))})))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const crewBtn=p=>`<button class="btn rbtn" data-crew="${p[0]},${p[1]}">TIME FOR THE CREW</button>`;
 const routeBtns=id=>`<button class="btn rbtn" data-route="from>${id}">ROUTE FROM</button><button class="btn rbtn" data-route="to>${id}">ROUTE TO</button>`;
 function panel(id){CN.reset();open=id;const x=S.pins.find(p=>p.id===id),h=D.homes.find(p=>p.id===id);let s='';
   if(x){crumb.innerHTML='<a data-k="all">MARKERS</a> › '+TYPES[x.t][0];
     s=`<div class="kicker">MARKER</div><label class="mname"><span>Name</span><input id="mkName" maxlength="40" value="${esc(x.n)}" placeholder="${esc(TYPES[x.t][0])}"></label>${types(x.t,'type')}
-      <div class="list"><h5>WHERE IT IS</h5><div class="find">${CN.where(x.p[0],x.p[1])}</div></div><div class="note">Drag the marker to move it.</div><div class="actions">${routeBtns(id)}<button class="btn" data-k="del">DELETE</button></div>`;}
+      <div class="list"><h5>WHERE IT IS</h5><div class="find">${CN.where(x.p[0],x.p[1])}</div></div><div class="note">Drag the marker to move it.</div><div class="actions">${routeBtns(id)}${crewBtn(x.p)}<button class="btn" data-k="del">DELETE</button></div><div class="crewout"></div>`;}
   else if(h&&S.crew[id]){crumb.innerHTML='<a data-k="all">MARKERS</a> › CREW';const p=S.crew[id];
     s=`<div class="kicker">CREW MARKER</div><h2 style="color:${h.color}">${esc(h.pc)}</h2><div class="list"><h5>WHERE THEY ARE</h5><div class="find">${CN.where(p[0],p[1])}</div></div><div class="note">Drag the marker to move ${esc(h.pc)}.</div><div class="actions">${routeBtns(id)}<button class="btn" data-k="home">SEND HOME</button></div>`;}
   else{open='all';crumb.textContent='CITINET::MARKERS';const n=S.pins.length+Object.keys(S.crew).length;
     s=`<h2>Markers</h2>${offer?`<div class="street-word"><small>SHARED WITH YOU</small>This link holds ${offer.pins.length+Object.keys(offer.crew).length} markers.<div class="actions"><button class="btn" data-k="take">SHOW THEM</button><button class="btn" data-k="skip">NOT NOW</button></div></div>`:''}
-      <div class="ptext">Add one, then drag it where you want it. You can also hold a spot on the map.</div>${types('','add')}
+      <div class="ptext">Add one, then drag it where you want it. You can also hold a spot on the map, or tap a building.</div>${types('','add')}
       <div class="list"><h5>CREW</h5>${D.homes.map(m=>`<div class="row" data-k="${S.crew[m.id]?'open':'place'}" data-id="${m.id}" style="--c:${m.color}"><span class="sw"></span>${esc(m.pc)}<span class="meta">${S.crew[m.id]?esc(CN.short(S.crew[m.id])):'PUT ON MAP'}</span></div>`).join('')}</div>
       ${S.pins.length?`<div class="list"><h5>YOUR MARKERS</h5>${S.pins.map(p=>`<div class="row" data-k="open" data-id="${p.id}" style="--c:${TYPES[p.t][1]}"><span class="sw"></span>${esc(pinName(p))}<span class="meta">${esc(CN.short(p.p))}</span></div>`).join('')}</div>`:''}
       ${n?`<div class="actions"><button class="btn" data-k="share">COPY LINK WITH MARKERS</button><button class="btn" data-k="clear">REMOVE ALL</button></div><div class="linkout"></div>`:''}
@@ -95,7 +100,7 @@ drawer.addEventListener('click',e=>{const t=e.target.closest('[data-k]');if(!t)r
   if(k==='all')return panel('all');
   if(k==='open')return show(id);
   if(k==='add'){const n=add(t.dataset.t,mid());if(n)panel(n.id);return;}
-  if(k==='type'&&x){x.t=t.dataset.t;const m=live.get(x.id);if(m){m.remove();live.delete(x.id);}save();draw();return panel(x.id);}
+  if(k==='type'&&x){x.t=t.dataset.t;save();draw();return panel(x.id);}
   if(k==='del'&&x){S.pins=S.pins.filter(p=>p!==x);save();draw();return panel('all');}
   if(k==='place'){S.crew[id]=mid();save();draw();return panel(id);}
   if(k==='home'){delete S.crew[open];save();draw();return panel('all');}
@@ -107,12 +112,20 @@ crumb.addEventListener('click',e=>{if(e.target.closest('[data-k="all"]'))panel('
 dbody.addEventListener('input',e=>{if(e.target.id!=='mkName')return;const x=S.pins.find(p=>p.id===open);if(x){x.n=e.target.value.slice(0,40);save();draw();}});
 $('pinBtn').hidden=false;$('pinBtn').onclick=()=>panel('all');
 $('close').addEventListener('click',()=>open=null);
-// hold a spot on the map (or right-click) to drop a marker there
-let hold=0;const drop=ll=>{const x=add('note',[+ll.lng.toFixed(5),+ll.lat.toFixed(5)]);if(x){navigator.vibrate&&navigator.vibrate(15);panel(x.id);}};
-map.on('contextmenu',e=>{clearTimeout(hold);if(Date.now()-lastDrop<900)return;lastDrop=Date.now();drop(e.lngLat);});let lastDrop=0;
-map.on('touchstart',e=>{clearTimeout(hold);if(e.originalEvent.touches.length!==1||e.originalEvent.target.closest('.mk'))return;hold=setTimeout(()=>{if(Date.now()-lastDrop<900)return;lastDrop=Date.now();drop(e.lngLat);},600);});
-['touchend','touchcancel','touchmove','dragstart','zoomstart'].forEach(k=>map.on(k,()=>clearTimeout(hold)));
-CN.markers={points:()=>[...D.homes.filter(h=>S.crew[h.id]).map(h=>({id:h.id,name:h.pc+', on the map',lon:S.crew[h.id][0],lat:S.crew[h.id][1]})),...S.pins.map(p=>({id:p.id,name:pinName(p),lon:p.p[0],lat:p.p[1]}))],add,all:()=>S,link};
+// drag a marker, or hold a spot on the map (or right-click) to drop one there
+let hold=0,lastDrop=0,drag=null;const drop=ll=>{const x=add('note',[+ll.lng.toFixed(5),+ll.lat.toFixed(5)]);if(x){navigator.vibrate&&navigator.vibrate(15);panel(x.id);}};
+const under=(pt,r)=>{const f=map.queryRenderedFeatures([[pt.x-r,pt.y-r],[pt.x+r,pt.y+r]],{layers:['mine']});return f.length?f[0].properties.id:null;};
+const where=id=>S.crew[id]||(S.pins.find(x=>x.id===id)||{}).p;
+function grab(e,r){const id=under(e.point,r);if(!id)return false;const a=map.project(where(id));drag={id,dx:a.x-e.point.x,dy:a.y-e.point.y,x:e.point.x,y:e.point.y,on:false,p:null};e.preventDefault();return true;}
+function pull(e){if(!drag)return;if(!drag.on&&Math.hypot(e.point.x-drag.x,e.point.y-drag.y)<5)return;drag.on=true;map.getCanvas().style.cursor='grabbing';const q=map.unproject([e.point.x+drag.dx,e.point.y+drag.dy]);drag.p=[+q.lng.toFixed(5),+q.lat.toFixed(5)];draw(drag);}
+function letGo(){if(!drag)return;const d=drag;drag=null;map.getCanvas().style.cursor='';if(!d.on||!d.p)return;CN.justDragged=Date.now();if(S.crew[d.id])S.crew[d.id]=d.p;else{const x=S.pins.find(x=>x.id===d.id);if(x)x.p=d.p;}save();draw();if(open===d.id||open==='all')panel(open);CN.route&&CN.route.moved(d.id);}
+map.on('mousedown',e=>{if(e.originalEvent.button===0)grab(e,2);});map.on('mousemove',pull);window.addEventListener('mouseup',letGo);
+map.on('mouseenter','mine',()=>{if(!drag)map.getCanvas().style.cursor='grab';});map.on('mouseleave','mine',()=>{if(!drag)map.getCanvas().style.cursor='';});
+map.on('contextmenu',e=>{clearTimeout(hold);if(Date.now()-lastDrop<900)return;lastDrop=Date.now();drop(e.lngLat);});
+map.on('touchstart',e=>{clearTimeout(hold);if(e.originalEvent.touches.length!==1){drag=null;return;}if(grab(e,9))return;hold=setTimeout(()=>{if(Date.now()-lastDrop<900)return;lastDrop=Date.now();drop(e.lngLat);},600);});
+map.on('touchmove',e=>{clearTimeout(hold);if(drag&&e.originalEvent.touches.length===1){e.preventDefault();pull(e);}});map.on('touchend',letGo);
+['touchend','touchcancel','dragstart','zoomstart'].forEach(k=>map.on(k,()=>clearTimeout(hold)));
+CN.markers={points:()=>[...D.homes.filter(h=>S.crew[h.id]).map(h=>({id:h.id,name:h.pc+', on the map',lon:S.crew[h.id][0],lat:S.crew[h.id][1]})),...S.pins.map(p=>({id:p.id,name:pinName(p),lon:p.p[0],lat:p.p[1]}))],add,open:show,all:()=>S,link};
 function fromLink(){const m=(location.hash||'').match(/^#markers=([\w-]+)/);if(!m||m[1].length>8000)return;try{const o=clean(JSON.parse(decodeURIComponent(escape(atob(m[1].replace(/-/g,'+').replace(/_/g,'/'))))));if(o.pins.length||Object.keys(o.crew).length){offer=o;panel('all');}}catch(_){}}
 draw();fromLink();window.addEventListener('hashchange',fromLink);
 };

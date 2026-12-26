@@ -206,13 +206,9 @@ h2.glitch{animation:glitch .42s steps(2,end) 1}
 .jgrid{display:grid;grid-template-columns:repeat(3,96px);gap:6px}
 .jgrid button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 2px;background:#071120;border:1px solid var(--line);color:var(--text);font:600 13.5px var(--head);cursor:pointer}.jgrid button:hover{border-color:var(--c)}
 .find{font-size:15px;line-height:1.5}.find a{color:var(--chrome);cursor:pointer;text-decoration:underline;text-underline-offset:3px}
-.mk{background:none;border:0;padding:0;cursor:grab;display:grid;justify-items:center;z-index:2;touch-action:none}
-.mk.drag{cursor:grabbing;z-index:5}.mk.drag b{box-shadow:0 0 0 6px rgba(255,255,255,.18)}
-.mk b{width:36px;height:36px;display:grid;place-items:center;background:var(--c);color:#06101c;border:2.5px solid #fff;font:700 19px var(--head)}
-.mk.crew b{border-radius:50%;box-shadow:0 0 0 2px #02060d}
-.mk.pin b{border-radius:50% 50% 50% 0;transform:rotate(-45deg);margin-bottom:7px;border-color:#02060d}
-.mk svg,.mtypes svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}.mk.pin svg{transform:rotate(45deg)}
-.mk em{position:absolute;top:100%;margin-top:3px;font:700 13px var(--head);color:#fff;white-space:nowrap;text-shadow:0 0 3px #02060d,0 0 3px #02060d,0 1px 5px #02060d;pointer-events:none}
+.mtypes svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.breg{padding:8px 0;border-bottom:1px solid rgba(26,53,80,.45);font-size:16px;line-height:1.35}.breg small,.crewout small{display:block;font:400 11px var(--mono);letter-spacing:.12em;color:var(--dim);margin-bottom:2px}
+.crewout:not(:empty){margin-top:12px}.crow{display:flex;gap:10px;align-items:baseline;padding:6px 0;border-bottom:1px solid rgba(26,53,80,.45);font-size:15.5px}.crow b{color:var(--c);min-width:74px}.crow span{color:var(--dim)}.crow em{margin-left:auto;font-style:normal;font-weight:700}
 .mtypes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:12px 0}
 .mtypes button{min-height:44px;display:flex;align-items:center;justify-content:center;gap:7px;background:#071120;border:1px solid var(--line);color:var(--c);font:700 14px var(--head);letter-spacing:.05em;cursor:pointer}
 .mtypes button[aria-pressed=true]{border-color:var(--c);background:#0c2034}
@@ -393,7 +389,7 @@ const patFC={type:'FeatureCollection',features:G.districts.features.filter(f=>(D
 /* ---------- map ---------- */
 let map;
 try{map=new maplibregl.Map({
-  container:'map', bearing:BEARING, center:CORE_C, zoom:coreZoom(),
+  container:'map', canvasContextAttributes:{antialias:devicePixelRatio<2}, bearing:BEARING, center:CORE_C, zoom:coreZoom(),
   maxBounds:[[-74.55,40.33],[-73.45,41.08]], minZoom:9, maxZoom:18.5, dragRotate:false, pitchWithRotate:false, touchPitch:false,
   cooperativeGestures:embedded, attributionControl:false, renderWorldCopies:false,
   locale:{'CooperativeGesturesHandler.WindowsHelpText':'CTRL + SCROLL TO ZOOM THE MAP','CooperativeGesturesHandler.MacHelpText':'⌘ + SCROLL TO ZOOM THE MAP','CooperativeGesturesHandler.MobileHelpText':'USE TWO FINGERS TO MOVE THE MAP'},
@@ -508,7 +504,7 @@ function addExtras(){
   Object.assign(CN,{visible:pad,select,togglePop,openDrawer,pad:padFit,drawer,dbody,crumb,reset:()=>{clearSel();setHash('');}});window.__cn=CN;
   const js=u=>new Promise((ok,no)=>{const e=document.createElement('script');e.src=u;e.onload=ok;e.onerror=no;document.head.appendChild(e);});
   js('guide.js').then(()=>{window.CITINET_GUIDE(CN);if(cur&&['place','mark'].includes(cur.kind))select(cur.kind,cur.id,false);return js('routes.js');}).then(()=>{window.CITINET_ROUTES(CN);$('routeBtn').hidden=false;document.body.classList.add('has-routes');}).catch(e=>console.warn('CitiNet: routes off',e));
-  Promise.all([js('buildings.js'),js('city3d.js')]).then(()=>window.CITINET_3D(CN)).catch(e=>console.warn('CitiNet: 3D off',e));
+  Promise.all([js('buildings.js'),js('render3d.js'),js('city3d.js'),js('register.js'),document.fonts?Promise.race([document.fonts.load('700 40px Rajdhani').catch(()=>0),new Promise(r=>setTimeout(r,2500))]):0]).then(()=>{window.CITINET_3D(CN);window.CITINET_REGISTER(CN);}).catch(e=>console.warn('CitiNet: 3D off',e));
 }
 
 /* ---------- interactions ---------- */
@@ -521,13 +517,15 @@ function wireInteractions(){
   map.on('mousemove',e=>{$('ll').textContent=fmtLL(e.lngLat.lng,e.lngLat.lat);$('coords').querySelector('b').textContent=gridRef(e.lngLat.lng,e.lngLat.lat);});
   map.on('mousemove','tag-fill',e=>{const r=byId(D.rumors,e.features[0].properties.id);if(r)pop.setLngLat(e.lngLat).setHTML(`<div class="hc"><i>STREET TAG · UNVERIFIED</i><b>${esc(r.name)}</b></div>`).addTo(map);});
   map.on('click',e=>{
-    if(e.originalEvent.target.closest('.mk'))return;
+    if(Date.now()-(CN.justDragged||0)<350)return;
     if(CN.intercept&&CN.intercept(e))return;
-    const hits=map.queryRenderedFeatures(e.point,{layers:['dist-logo-far','pins','cluster','homes','marks','marks-big','lm','tag-fill','dist-fill'].filter(l=>map.getLayer(l)&&map.getLayoutProperty(l,'visibility')!=='none')});
+    const hits=map.queryRenderedFeatures(e.point,{layers:['dist-logo-far','pins','cluster','homes','marks','marks-big','mine','tag-fill','dist-fill'].filter(l=>map.getLayer(l)&&map.getLayoutProperty(l,'visibility')!=='none')});
+    const onGround=!hits.length||['tag-fill','dist-fill'].includes(hits[0].layer.id),tower=onGround&&CN.pick3D&&CN.pick3D(e.point);
+    if(tower){if(tower.id)return select(byId(D.places,tower.id)?'place':'mark',tower.id,true);if(CN.openBuilding)return CN.openBuilding(tower.b);}
     if(!hits.length){return;}
     const h=hits[0],L=h.layer.id;
+    if(L==='mine')return CN.markers.open(h.properties.id);
     if(L==='cluster'){map.getSource('places').getClusterExpansionZoom(h.properties.cluster_id).then(zm=>map.easeTo({center:h.geometry.coordinates,zoom:Math.min(zm+.3,17)}));return;}
-    if(L==='lm'){const p=byId(D.places,h.properties.id);if(p)return select('place',p.id,true);if(byId(D.landmarks,h.properties.id))return select('mark',h.properties.id,true);}
     if(L==='marks'||L==='marks-big')return select('mark',h.properties.id,true);
     if(L==='dist-logo-far')return select('district',h.properties.id,true);
     if(L==='pins')return select('place',h.properties.id,true);
@@ -557,7 +555,7 @@ $('keyBtn').onclick=()=>togglePop($('keyBtn'),$('keyPop'));
 $('facBtn').onclick=()=>togglePop($('facBtn'),$('facPop'));
 function buildKey(){
   let h=`<img src="${svgURL(iconSVG('landmark',1,0))}" alt=""><span>Visited by the crew</span><img src="${svgURL(iconSVG('landmark',0,0))}" alt=""><span>Listed, not visited</span><img src="${svgURL(iconSVG('landmark',0,1))}" alt=""><span>New since last session</span>`;
-  h+=`<span class="sw" style="border:1.5px dashed #ffb347;border-radius:50%"></span><span>Street tag (unverified)</span><img src="${svgURL(homeSVG('#9b6dff'))}" alt=""><span>Crew home</span><img src="${svgURL(markSVG('#f4ead2',0))}" alt=""><span>Landmark from old New York</span><img src="${svgURL(markSVG('#5ac9e6',1))}" alt=""><span>Landmark from modern New York</span>`;
+  h+=`<span class="sw" style="border:1.5px dashed #ffb347;border-radius:50%"></span><span>Street tag (unverified)</span><img src="${svgURL(homeSVG('#9b6dff'))}" alt=""><span>Crew home</span><img src="${svgURL(iconSVG('landmark',0,0).replace(/#e8eef6/g,'#6df2b0'))}" alt=""><span>A marker you placed</span><img src="${svgURL(markSVG('#f4ead2',0))}" alt=""><span>Landmark from old New York</span><img src="${svgURL(markSVG('#5ac9e6',1))}" alt=""><span>Landmark from modern New York</span>`;
   h+=`<span class="sw" style="border-radius:50%;background:#0a1422;border:1.5px solid #7fb6d3"></span><span>Group of places (zoom in)</span>`;
   Object.keys(CATNAME).filter(c=>D.places.some(p=>p.cat===c)).forEach(c=>{h+=`<img src="${svgURL(iconSVG(c,1,0))}" alt=""><span><b style="color:${CATCOLOR[c]};font-weight:400">■</b> ${CATNAME[c]}</span>`;});
   $('keyList').innerHTML=h;
@@ -606,8 +604,8 @@ function deepLink(kind,id){return location.href.split('#')[0]+'#'+(kind==='distr
 function actions(kind,id,distId){const d=D.districts[distId];let h='<div class="actions">';
   if(d&&d.notion&&kind!=='mark')h+=`<a class="btn" href="${esc(d.notion)}" target="_blank" rel="noopener">OPEN IN CITINET ↗</a>`;
   if(kind!=='home')h+=`<button class="btn" data-copy="${esc(deepLink(kind,id))}">COPY LINK</button>`;
-  if(kind==='place'||kind==='home'||kind==='mark'){const rid=(kind==='home'?'home:':'')+id;h+=`<button class="btn rbtn" data-route="from>${esc(rid)}">ROUTE FROM</button><button class="btn rbtn" data-route="to>${esc(rid)}">ROUTE TO</button>`;}
-  return h+'</div><div class="linkout"></div>';}
+  if(kind==='place'||kind==='home'||kind==='mark'){const rid=(kind==='home'?'home:':'')+id;h+=`<button class="btn rbtn" data-route="from>${esc(rid)}">ROUTE FROM</button><button class="btn rbtn" data-route="to>${esc(rid)}">ROUTE TO</button>`;const at=kind==='home'?null:byId(kind==='mark'?D.landmarks:D.places,id);if(at)h+=`<button class="btn rbtn" data-crew="${at.lon},${at.lat}">TIME FOR THE CREW</button>`;}
+  return h+'</div><div class="crewout"></div><div class="linkout"></div>';}
 let cur=null;
 function renderIndex(){
   cur=null; crumb.innerHTML='CITINET::ZONE_INDEX';
@@ -735,10 +733,14 @@ function setupAnim(){
   D.ferries.forEach(f=>{const L=prepLine(f.path.map(p=>[p[1],p[0]]));for(let i=0;i<2;i++)boats.push({L,o:L.len*i/2,v:22+Math.random()*6,pingpong:true});});
   map.on('movestart',()=>moving=true); map.on('moveend',()=>moving=false); map.on('render',()=>renders++);
   // performance guard: if the machine can't keep up, switch effects off once (the FX button turns them back on)
-  if(!/[?&]fx=1/.test(location.search))setTimeout(()=>{if(!fxOn)return;const r0=renders;setTimeout(()=>{if(fxOn&&(renders-r0)/2<9){fxOn=false;applyFx();const had3D=CN.is3D&&CN.is3D();if(had3D)CN.set3D(false,true,false);
-    const c=$('modechip');if(!curFaction){c.textContent=had3D?'3D AND EFFECTS PAUSED FOR SPEED · TAP 3D OR ✺ TO TURN ON':'EFFECTS PAUSED FOR SPEED · TAP ✺ TO TURN ON';c.style.borderColor='';c.classList.add('on');setTimeout(()=>{if(!curFaction)c.classList.remove('on');},6000);}}},2000);},5000);
+  if(!/[?&]fx=1/.test(location.search))setTimeout(()=>speedCheck(0),5000);
   requestAnimationFrame(tickAnim);
 }
+// too slow? First a simpler 3D city, then no 3D and no effects. The buttons bring them back
+function speedCheck(step){if(!fxOn)return;const r0=renders;setTimeout(()=>{if(!fxOn||moving||(renders-r0)/2>=(step?9:14))return;const has3D=CN.is3D&&CN.is3D();
+  const say=t=>{const c=$('modechip');if(curFaction)return;c.textContent=t;c.style.borderColor='';c.classList.add('on');setTimeout(()=>{if(!curFaction)c.classList.remove('on');},6000);};
+  if(!step&&has3D){CN.simpler(true);setTimeout(()=>speedCheck(1),2500);return;}
+  if((renders-r0)/2>=9)return;fxOn=false;applyFx();if(has3D)CN.set3D(false,true,false);say(has3D?'3D AND EFFECTS PAUSED FOR SPEED · TAP 3D OR ✺ TO TURN ON':'EFFECTS PAUSED FOR SPEED · TAP ✺ TO TURN ON');},2000);}
 function tickAnim(now){
   requestAnimationFrame(tickAnim);
   if(!fxOn||document.hidden||moving||!map.getSource('trains'))return;
