@@ -336,7 +336,7 @@ function iconSVG(cat,known,isNew){
 function homeSVG(color){
   return `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><path d="M32 6l22 26-22 26-22-26z" fill="${color}" stroke="#fff" stroke-width="4"/><path d="M32 20l10 12-10 12-10-12z" fill="#06111f"/></svg>`;
 }
-function markSVG(color,isNew){// landmark sign: a small tower. White = stood before 2027, zone colour = built since
+function markSVG(color,isNew){// landmark sign: a small tower. White = old New York, zone colour = built since
   return `<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40"><g fill="${color}" stroke="#02060d" stroke-width="3" stroke-linejoin="round" paint-order="stroke">${isNew?'<path d="M9 35V13l9-7v29zM20 35V17l10-5v23z"/>':'<path d="M18.5 2h3v7l4 4v7h5v15h-21V20h5v-7l4-4z"/>'}</g></svg>`;
 }
 const svgURL=s=>'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(s);
@@ -557,7 +557,7 @@ $('keyBtn').onclick=()=>togglePop($('keyBtn'),$('keyPop'));
 $('facBtn').onclick=()=>togglePop($('facBtn'),$('facPop'));
 function buildKey(){
   let h=`<img src="${svgURL(iconSVG('landmark',1,0))}" alt=""><span>Visited by the crew</span><img src="${svgURL(iconSVG('landmark',0,0))}" alt=""><span>Listed, not visited</span><img src="${svgURL(iconSVG('landmark',0,1))}" alt=""><span>New since last session</span>`;
-  h+=`<span class="sw" style="border:1.5px dashed #ffb347;border-radius:50%"></span><span>Street tag (unverified)</span><img src="${svgURL(homeSVG('#9b6dff'))}" alt=""><span>Crew home</span><img src="${svgURL(markSVG('#f4ead2',0))}" alt=""><span>Landmark from old New York</span><img src="${svgURL(markSVG('#5ac9e6',1))}" alt=""><span>Landmark built since 2027</span>`;
+  h+=`<span class="sw" style="border:1.5px dashed #ffb347;border-radius:50%"></span><span>Street tag (unverified)</span><img src="${svgURL(homeSVG('#9b6dff'))}" alt=""><span>Crew home</span><img src="${svgURL(markSVG('#f4ead2',0))}" alt=""><span>Landmark from old New York</span><img src="${svgURL(markSVG('#5ac9e6',1))}" alt=""><span>Landmark from modern New York</span>`;
   h+=`<span class="sw" style="border-radius:50%;background:#0a1422;border:1.5px solid #7fb6d3"></span><span>Group of places (zoom in)</span>`;
   Object.keys(CATNAME).filter(c=>D.places.some(p=>p.cat===c)).forEach(c=>{h+=`<img src="${svgURL(iconSVG(c,1,0))}" alt=""><span><b style="color:${CATCOLOR[c]};font-weight:400">■</b> ${CATNAME[c]}</span>`;});
   $('keyList').innerHTML=h;
@@ -650,7 +650,7 @@ function select(kind,id,fly){
   }
   if(kind==='mark'){const l=byId(D.landmarks,id);if(!l)return;const d=D.districts[l.district]||{};
     crumb.innerHTML=`<a data-index="1">INDEX</a> › <a data-go-district="${l.district}">${esc((d.name||'').toUpperCase())}</a> › LANDMARK`;
-    h=`<div class="kicker">LANDMARK ${distChip(l.district)} <span class="chip">${l.built==='new'?'BUILT SINCE 2027':'OLD NEW YORK'}</span></div><h2>${esc(l.name)}</h2><div class="tagline" style="--c:${d.color}">${esc(l.tag)}</div><div class="ptext">${esc(l.text)}</div>`+whereBox(l,id)+actions('mark',id,l.district);
+    h=`<div class="kicker">LANDMARK ${distChip(l.district)} <span class="chip">${l.built==='new'?'MODERN NEW YORK':'OLD NEW YORK'}</span></div><h2>${esc(l.name)}</h2><div class="tagline" style="--c:${d.color}">${esc(l.tag)}</div><div class="ptext">${esc(l.text)}</div>`+whereBox(l,id)+actions('mark',id,l.district);
     const km=p=>Math.hypot((p.lon-l.lon)*84.3,(p.lat-l.lat)*111.3),near=D.places.map(p=>[km(p),p]).filter(x=>x[0]<1.1).sort((a,b)=>a[0]-b[0]).slice(0,6);
     if(near.length)h+=`<div class="list"><h5>PLACES CLOSE BY</h5>${near.map(x=>rowPlace(x[1])).join('')}</div>`;
     setHash('loc='+id);

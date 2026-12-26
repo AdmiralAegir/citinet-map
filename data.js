@@ -213,7 +213,7 @@ window.CITINET = {
     {"id":"softclock-parlour","name":"SoftClock's Parlour","district":"ledger","area":"The Canyon","type":"business","lat":40.7046,"lon":-74.009,"tag":"Time is the only thing she sells.","text":"A quiet room off the finance canyon. Clocks on every wall, every one ticking, none of them agreeing. Tea is poured for you. You don't come without an invitation.","known":true,"isNew":true},
     {"id":"cold-room","name":"The Cold Room","district":"scrapwick","area":"Scrapwick row houses","type":"residential","lat":40.7262,"lon":-73.9075,"tag":"A green keypad on a dark row house.","text":"Narrow brick row houses between the salvage yards. One door with a green-lit keypad. A 24-hour laundromat across the road, one dryer always turning, and a bodega cat asleep on the onions. There's an alley out the back.","known":true,"isNew":true}
   ],
-  // landmarks: buildings to find your way by. built: "old" stood before 2027, "new" was built since. size: 1 is visible from far away, 3 only up close.
+  // landmarks: buildings to find your way by. built: "old" is from old New York, "new" was built in the decades before 2076. size: 1 is visible from far away, 3 only up close.
   // Each one has a 3D model in tools/landmark-models.mjs
   landmarks: [
     {"id":"empire-state","name":"Empire State Building","district":"velvet","lat":40.7484,"lon":-73.9857,"built":"old","size":1,"tag":"Lost? Look for the needle.","text":"Still standing, still lit at dusk. The upper floors change tenants every few years. The stairwell doors never got new locks."},
