@@ -94,22 +94,24 @@ const chipEl=document.getElementById('routechip');
 function chip(){const r=res[mode];chipEl.classList.toggle('on',!!r&&!(drawer.classList.contains('on')&&dbody.querySelector('.rt')));if(r)chipEl.innerHTML=`<b>${MODES[mode][0]} · ${mins(r.t)}</b> ${esc(from.name)} › ${esc(to.name)}`;}
 
 /* ---------- panel ---------- */
-const points=()=>[...D.homes.map(h=>({id:'home:'+h.id,name:h.pc+"'s place",lon:h.lon,lat:h.lat})),...places.map(p=>({id:p.id,name:p.name,lon:p.lon,lat:p.lat}))];
+const LMS=D.landmarks||[];
+const points=()=>[...D.homes.map(h=>({id:'home:'+h.id,name:h.pc+"'s place",lon:h.lon,lat:h.lat})),...places.map(p=>({id:p.id,name:p.name,lon:p.lon,lat:p.lat})),...LMS.map(p=>({id:p.id,name:p.name,lon:p.lon,lat:p.lat})),...(CN.markers?CN.markers.points():[])];
 const find=id=>points().find(p=>p.id===id);
 function options(cur){const o=(id,n)=>`<option value="${esc(id)}"${cur&&cur.id===id?' selected':''}>${esc(n)}</option>`;
-  return `<option value="">Choose a place</option><option value="@map"${cur&&cur.id==='@pt'?' selected':''}>${cur&&cur.id==='@pt'?esc(cur.name):'Tap a point on the map'}</option><optgroup label="Crew">${D.homes.map(h=>o('home:'+h.id,h.pc+"'s place")).join('')}</optgroup>`+Object.keys(D.districts).map(z=>`<optgroup label="${esc(D.districts[z].name)}">${places.filter(p=>p.district===z).sort((a,b)=>a.name.localeCompare(b.name)).map(p=>o(p.id,p.name)).join('')}</optgroup>`).join('');}
+  return `<option value="">Choose a place</option><option value="@map"${cur&&cur.id==='@pt'?' selected':''}>${cur&&cur.id==='@pt'?esc(cur.name):'Tap a point on the map'}</option>${CN.markers&&CN.markers.points().length?`<optgroup label="Your markers">${CN.markers.points().map(p=>o(p.id,p.name)).join('')}</optgroup>`:''}<optgroup label="Crew homes">${D.homes.map(h=>o('home:'+h.id,h.pc+"'s place")).join('')}</optgroup>`+Object.keys(D.districts).map(z=>`<optgroup label="${esc(D.districts[z].name)}">${places.filter(p=>p.district===z).sort((a,b)=>a.name.localeCompare(b.name)).map(p=>o(p.id,p.name)).join('')}</optgroup>`).join('')+`<optgroup label="Landmarks">${[...LMS].sort((a,b)=>a.name.localeCompare(b.name)).map(p=>o(p.id,p.name)).join('')}</optgroup>`;}
 function steps(r){const row=(c,k,n,m)=>`<div class="rstep" style="--c:${c}"><i>${esc(k)}</i><span>${esc(n)}</span><em>${m}</em></div>`;
   if(r.steps)return r.steps.map(s=>row(s.c,s.k,s.n+(s.stops?`, ${s.stops} ${s.stops===1?'stop':'stops'}`:''),mins(s.t))).join('');
   if(!r.legs)return row(MODES.av[1],'FLY','Rooftop to rooftop',dist(r.d));
   const L=[];r.legs.forEach(([n,d])=>{const l=L[L.length-1];if(l&&l[0]===n)l[1]+=d;else if(d<90&&l)l[1]+=d;else L.push([n,d]);});
   return L.map(([n,d],i)=>row(MODES[mode][1],i?'THEN':'START',n==='UNNAMED ST'?'Service road':nice(n),dist(d))).join('');}
+function passes(r){if(mode==='transit'||!CN.passes)return '';const l=CN.passes(r.segs,ll,from,to,mode==='walk'?260:450);return l.length?`<div class="list"><h5>YOU PASS</h5><div class="find">${l.map(m=>`<a data-mark="${m.id}">${esc(m.name)}</a>`).join(', then ')}</div></div>`:'';}
 function panel(){CN.reset();crumb.textContent='CITINET::ROUTE';const r=res[mode];
   dbody.innerHTML=`<div class="rt"><h2>Plan a route</h2>
   <label class="rsel"><b>A</b><select id="rFrom" aria-label="From">${options(from)}</select></label><label class="rsel"><b>B</b><select id="rTo" aria-label="To">${options(to)}</select></label>
   <div class="actions"><button class="btn" data-r="swap">SWAP</button><button class="btn" data-r="time">${time==='day'?'DAYTIME':'NIGHT'}</button><button class="btn" data-r="clear">CLEAR</button></div>
   ${picking?'<div class="note">Tap a point on the map.</div>':''}<div id="rOut">${r?`<div class="rmodes">${Object.keys(MODES).map(m=>`<button data-m="${m}" aria-pressed="${m===mode}" ${res[m]?'':'disabled'} style="--c:${MODES[m][1]}"><small>${MODES[m][0]}</small>${res[m]?mins(res[m].t):'none'}</button>`).join('')}</div>
   <div class="rsum">${dist(r.d)}<span>${r.zones.map(z=>`<b style="color:${D.districts[z].color}">${esc(D.districts[z].name)}</b>`).join(' › ')}</span></div>
-  ${r.checks.map(c=>`<div class="street-word"><small>CHECKPOINT · +${c.minutes} MIN</small>${esc(c.name)}</div>`).join('')}<div class="list"><h5>THE WAY THERE</h5>${steps(r)}</div>`:from&&to?'<div class="empty">No route found.</div>':'<div class="note">Pick two places to see how long it takes by car, transit, on foot or by AV.</div>'}</div></div>`;
+  ${r.checks.map(c=>`<div class="street-word"><small>CHECKPOINT · +${c.minutes} MIN</small>${esc(c.name)}</div>`).join('')}${passes(r)}<div class="list"><h5>THE WAY THERE</h5>${steps(r)}</div>`:from&&to?'<div class="empty">No route found.</div>':'<div class="note">Pick two places to see how long it takes by car, transit, on foot or by AV.</div>'}</div></div>`;
   dbody.scrollTop=0;openDrawer();chip();}
 async function update(){panel();if(!from||!to){res={};draw();return;}document.getElementById('rOut').innerHTML='<div class="empty">CALCULATING ROUTE</div>';
   try{await load();}catch(e){document.getElementById('rOut').innerHTML='<div class="empty">The route data did not load. Check your connection and try again.</div>';loading=null;return;}
@@ -130,5 +132,5 @@ map.addLayer({id:'route-case',type:'line',source:'route',layout:lay,paint:{'line
 map.addLayer({id:'route-glow',type:'line',source:'route',layout:lay,paint:{'line-color':['get','c'],'line-width':w(12,26),'line-blur':w(10,20),'line-opacity':.5}},'water-label');
 map.addLayer({id:'route-line',type:'line',source:'route',filter:['==',['get','dash'],0],layout:lay,paint:{'line-color':['get','c'],'line-width':w(3.5,8)}},'water-label');
 map.addLayer({id:'route-dash',type:'line',source:'route',filter:['==',['get','dash'],1],layout:{'line-join':'round'},paint:{'line-color':['get','c'],'line-width':w(3.5,7),'line-dasharray':[1.2,.9]}},'water-label');
-CN.route={plan:async(a,b,m,t)=>{from=find(a);to=find(b);if(m)mode=m;if(t)time=t;await update();return Object.fromEntries(Object.entries(res).map(([k,r])=>[k,[mins(r.t),dist(r.d),r.zones.join('>'),r.steps?r.steps.map(s=>s.k+' '+s.n+' '+mins(s.t)).join(' | '):'']]));}};
+CN.route={moved:async id=>{if(!(from&&from.id===id)&&!(to&&to.id===id))return;if(from&&from.id===id)from=find(id);if(to&&to.id===id)to=find(id);if(!from||!to)return;await load();plan();draw();if(dbody.querySelector('.rt'))panel();},plan:async(a,b,m,t)=>{from=find(a);to=find(b);if(m)mode=m;if(t)time=t;await update();return Object.fromEntries(Object.entries(res).map(([k,r])=>[k,[mins(r.t),dist(r.d),r.zones.join('>'),r.steps?r.steps.map(s=>s.k+' '+s.n+' '+mins(s.t)).join(' | '):'']]));}};
 };

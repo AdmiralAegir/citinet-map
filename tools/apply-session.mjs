@@ -203,7 +203,7 @@ function apply(file, S, log) {
   for (const sec of ['add', 'update']) (S[sec] || []).forEach((r, i) => scan(r, `${W} ${sec} #${i + 1}`));
   ((S.rumors || {}).add || []).forEach((r, i) => scan(r, `${W} rumors.add #${i + 1}`));
   scan(S, W);
-  const ids = new Set([...D.places.map(p => p.id), ...D.rumors.map(r => r.id)]);
+  const ids = new Set([...D.places.map(p => p.id), ...D.rumors.map(r => r.id), ...(D.landmarks || []).map(l => l.id)]);
 
   // NEW tags: last session's go off, this session's go on
   const keep = new Set(S.keepNew || []);
@@ -275,6 +275,7 @@ function serialize() {
   out.push(`  districts: ${JSON.stringify(D.districts, null, 2).replace(/\n/g, '\n  ')},`);
   if (D.checkpoints) out.push(`  // route planner: known checkpoints and the time they add. enter = one zone, between = the line between two zones\n  checkpoints: ${JSON.stringify(D.checkpoints, null, 2).replace(/\n/g, '\n  ')},`);
   if (D.logosFar) out.push(`  // where a zone's logo stands in the whole-city view, when its own spot is too crowded\n  logosFar: ${line(D.logosFar)},`);
+  if (D.landmarks) out.push(`  // landmarks: buildings to find your way by. built: "old" stood before 2027, "new" was built since. size: 1 is visible from far away, 3 only up close.\n  // Each one has a 3D model in tools/landmark-models.mjs\n  landmarks: [\n${D.landmarks.map(x => '    ' + line(x)).join(',\n')}\n  ],`);
   for (const k of ['places', 'rumors', 'homes', 'neighborhoods'])
     out.push(`  ${k}: [\n${D[k].map(x => '    ' + line(x)).join(',\n')}\n  ],`);
   out.push(`  factions: ${JSON.stringify(D.factions, null, 2).replace(/\n/g, '\n  ')},`);

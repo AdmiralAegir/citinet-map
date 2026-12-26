@@ -198,6 +198,27 @@ h2.glitch{animation:glitch .42s steps(2,end) 1}
 .routechip{position:absolute;left:50%;bottom:62px;transform:translateX(-50%);z-index:4;display:none;max-width:calc(100% - 24px);min-height:36px;background:var(--panel);border:1px solid #ffd166;color:var(--text);font:600 14px var(--head);padding:6px 14px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media (max-width:700px){.routechip{bottom:auto;top:60px}}
 .routechip.on{display:block}.routechip b{color:#ffd166}
+
+/* finding your way */
+.here{position:absolute;left:12px;top:62px;z-index:4;display:flex;align-items:center;gap:8px;min-height:40px;max-width:min(420px,calc(100% - 24px));padding:5px 12px 5px 8px;background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--c);color:var(--text);font:600 15px var(--head);cursor:pointer;white-space:nowrap;overflow:hidden}
+.here[hidden]{display:none}.here span{color:#b9c8d8;overflow:hidden;text-overflow:ellipsis}.here b{letter-spacing:.04em}.here:hover{border-color:var(--c)}
+.pop.jump{top:108px;bottom:auto;max-height:calc(100% - 180px)}
+.jgrid{display:grid;grid-template-columns:repeat(3,96px);gap:6px}
+.jgrid button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 2px;background:#071120;border:1px solid var(--line);color:var(--text);font:600 13.5px var(--head);cursor:pointer}.jgrid button:hover{border-color:var(--c)}
+.find{font-size:15px;line-height:1.5}.find a{color:var(--chrome);cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.mk{background:none;border:0;padding:0;cursor:grab;display:grid;justify-items:center;z-index:2;touch-action:none}
+.mk.drag{cursor:grabbing;z-index:5}.mk.drag b{box-shadow:0 0 0 6px rgba(255,255,255,.18)}
+.mk b{width:36px;height:36px;display:grid;place-items:center;background:var(--c);color:#06101c;border:2.5px solid #fff;font:700 19px var(--head)}
+.mk.crew b{border-radius:50%;box-shadow:0 0 0 2px #02060d}
+.mk.pin b{border-radius:50% 50% 50% 0;transform:rotate(-45deg);margin-bottom:7px;border-color:#02060d}
+.mk svg,.mtypes svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}.mk.pin svg{transform:rotate(45deg)}
+.mk em{position:absolute;top:100%;margin-top:3px;font:700 13px var(--head);color:#fff;white-space:nowrap;text-shadow:0 0 3px #02060d,0 0 3px #02060d,0 1px 5px #02060d;pointer-events:none}
+.mtypes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:12px 0}
+.mtypes button{min-height:44px;display:flex;align-items:center;justify-content:center;gap:7px;background:#071120;border:1px solid var(--line);color:var(--c);font:700 14px var(--head);letter-spacing:.05em;cursor:pointer}
+.mtypes button[aria-pressed=true]{border-color:var(--c);background:#0c2034}
+.mname span{display:block;font:400 11px var(--mono);color:var(--dim);margin-bottom:4px}.mname input{width:100%;box-sizing:border-box;min-height:44px;background:#071120;border:1px solid var(--line);color:#fff;font:600 19px var(--head);padding:6px 10px}
+.mkp .row .meta{white-space:normal;text-align:right;max-width:58%}
+@media (max-width:700px){.routechip{top:108px}.here{top:60px}.pop.jump{top:104px}}
 </style>
 </head>
 <body>
@@ -209,7 +230,7 @@ h2.glitch{animation:glitch .42s steps(2,end) 1}
 <div class="top">
   <div class="brand"><img src="img/nyc-emblem.webp" alt="" width="38" height="38"><div><b>CITINET</b><span>NYC ZONE MAP v9 · <i id="stamp"></i></span></div></div>
   <div class="searchbox">
-    <input id="q" type="search" placeholder="SEARCH PLACES, STATIONS, ZONES  ( / )" autocomplete="off" aria-label="Search the map">
+    <input id="q" type="search" placeholder="SEARCH PLACES, LANDMARKS, STATIONS  ( / )" autocomplete="off" aria-label="Search the map">
     <div class="results" id="results"></div>
   </div>
   <button class="tbtn" id="indexBtn" aria-pressed="false">☰ INDEX</button>
@@ -222,11 +243,15 @@ h2.glitch{animation:glitch .42s steps(2,end) 1}
 
 <div class="modechip" id="modechip" title="Turn the faction overlay off"></div>
 
+<button class="here" id="here" hidden aria-label="Jump to a zone"></button>
+<div class="pop jump" id="jumpPop"><h4>JUMP TO A ZONE</h4><div class="jgrid" id="jumpList"></div></div>
 <button class="routechip" id="routechip"></button>
 
 <div class="tools" id="tools">
   <button class="tool txt" id="b3d" hidden aria-pressed="false" data-tip="3D buildings" aria-label="3D buildings">3D</button>
   <button class="tool" id="routeBtn" hidden aria-pressed="true" data-tip="Plan a route" aria-label="Plan a route"><svg viewBox="0 0 24 24" style="stroke:#ffd166"><circle cx="6" cy="19" r="2.2"/><circle cx="18" cy="5" r="2.2"/><path d="M8.2 19H15a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h6.8"/></svg></button>
+  <button class="tool" id="pinBtn" hidden aria-pressed="false" data-tip="Markers" aria-label="Markers"><svg viewBox="0 0 24 24" style="stroke:#6df2b0"><path d="M12 21s-6.5-6.2-6.5-11a6.5 6.5 0 0 1 13 0c0 4.800-6.500 11-6.500 11z"/><path d="M12 7.500v5M9.500 10h5"/></svg></button>
+  <button class="tool" data-layer="marks" aria-pressed="true" data-tip="Landmarks" aria-label="Landmarks"><svg viewBox="0 0 24 24"><path d="M12 3v4M9 21V9l3-2 3 2v12M5 21v-7h4M19 21v-9h-4M3 21h18"/></svg></button>
   <button class="tool" data-layer="streets" aria-pressed="true" data-tip="Streets" aria-label="Streets"><svg viewBox="0 0 24 24"><path d="M4 20 10 4M20 20 14 4M12 6v2M12 11v2M12 16v2"/></svg></button>
   <button class="tool" data-layer="subway" aria-pressed="true" data-tip="Subway" aria-label="Subway"><svg viewBox="0 0 24 24"><path d="M7 4h10v11a3 3 0 0 1-3 3h-4a3 3 0 0 1-3-3zM7 10h10M9 21l2-3M15 21l-2-3"/></svg></button>
   <button class="tool" data-layer="ferries" aria-pressed="true" data-tip="Ferries" aria-label="Ferries"><svg viewBox="0 0 24 24"><path d="M3 15h18l-3 4H6zM6 15V9h12v6M10 9V6h4v3M2 21c2 0 2-1 4-1s2 1 4 1 2-1 4-1 2 1 4 1 2-1 4-1"/></svg></button>
@@ -311,6 +336,9 @@ function iconSVG(cat,known,isNew){
 function homeSVG(color){
   return `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><path d="M32 6l22 26-22 26-22-26z" fill="${color}" stroke="#fff" stroke-width="4"/><path d="M32 20l10 12-10 12-10-12z" fill="#06111f"/></svg>`;
 }
+function markSVG(color,isNew){// landmark sign: a small tower. White = stood before 2027, zone colour = built since
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40"><g fill="${color}" stroke="#02060d" stroke-width="3" stroke-linejoin="round" paint-order="stroke">${isNew?'<path d="M9 35V13l9-7v29zM20 35V17l10-5v23z"/>':'<path d="M18.5 2h3v7l4 4v7h5v15h-21V20h5v-7l4-4z"/>'}</g></svg>`;
+}
 const svgURL=s=>'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(s);
 function loadImg(url){return new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=url;});}
 function patternImg(kind){
@@ -334,6 +362,7 @@ const distIds=Object.keys(D.districts);
 const colorMatch=['match',['get','id']]; distIds.forEach(id=>colorMatch.push(id,D.districts[id].color)); colorMatch.push('#5ac9e6');
 D.places=D.places.filter(p=>{const ok=p&&p.id&&typeof p.lat==='number'&&typeof p.lon==='number'&&D.districts[p.district];if(!ok)console.warn('CitiNet: skipped place with missing id, coordinates or zone',p);return ok;});
 D.rumors=(D.rumors||[]).filter(r=>r&&typeof r.lat==='number'&&typeof r.lon==='number');
+D.landmarks=(D.landmarks||[]).filter(l=>l&&l.id&&typeof l.lat==='number'&&typeof l.lon==='number'&&D.districts[l.district]);
 D.places.forEach(p=>{p.cat=CAT[p.type]||'landmark';p.pri=p.isNew?3:(p.known?2:1);});
 const placeFC={type:'FeatureCollection',features:D.places.map(p=>({type:'Feature',properties:{id:p.id,d:p.district,name:p.name,tag:p.tag,img:`i-${p.cat}-${p.known?1:0}-${p.isNew?1:0}`,pri:p.pri,isNew:p.isNew?1:0,known:p.known?1:0,fc:CATCOLOR[p.cat]||'#5ac9e6',showB:p.pri>=2?1:0},geometry:{type:'Point',coordinates:[p.lon,p.lat]}}))};
 const dColor=['match',['get','d']]; distIds.forEach(id=>dColor.push(id,D.districts[id].color)); dColor.push('#5ac9e6');
@@ -353,6 +382,7 @@ function circlePoly(lon,lat,r){const pts=[],n=48,dLat=r/111320,dLon=r/(111320*Ma
 const tagFC={type:'FeatureCollection',features:D.rumors.map(r=>({type:'Feature',properties:{id:r.id,name:r.name},geometry:{type:'Polygon',coordinates:[circlePoly(r.lon,r.lat,r.radius)]}}))};
 const tagLblFC={type:'FeatureCollection',features:D.rumors.map(r=>({type:'Feature',properties:{id:r.id,name:'? '+r.name.toUpperCase()},geometry:{type:'Point',coordinates:[r.lon,r.lat]}}))};
 const homeFC={type:'FeatureCollection',features:D.homes.map(h=>({type:'Feature',properties:{id:h.id,pc:h.pc.toUpperCase(),img:'home-'+h.id},geometry:{type:'Point',coordinates:[h.lon,h.lat]}}))};
+const markFC={type:'FeatureCollection',features:D.landmarks.map(l=>({type:'Feature',properties:{id:l.id,name:l.name.toUpperCase(),size:l.size||2,img:l.built==='new'?'mk-new-'+l.district:'mk-old'},geometry:{type:'Point',coordinates:[l.lon,l.lat]}}))};
 const hoodFC={type:'FeatureCollection',features:(D.neighborhoods||[]).map(n=>({type:'Feature',properties:{n:n.name.toUpperCase()},geometry:{type:'Point',coordinates:[n.lon,n.lat]}}))};
 const ferryFC={type:'FeatureCollection',features:D.ferries.map(f=>({type:'Feature',properties:{n:f.name.toUpperCase()+' FERRY'},geometry:{type:'LineString',coordinates:f.path.map(p=>[p[1],p[0]])}}))};
 const dlabFC={type:'FeatureCollection',features:G.districtLabels.features.map(f=>{const id=f.properties.id,d=D.districts[id]||{};if(Array.isArray(d.label))f={...f,geometry:{type:'Point',coordinates:d.label}};
@@ -374,7 +404,7 @@ window.__map=map; map.touchZoomRotate.disableRotation(); map.keyboard.disableRot
 const ZF=(a,b,c)=>['match',['get','id'],'grid',a,'verge',b,c];
 const FILL_OP=['interpolate',['linear'],['zoom'],9.5,ZF(.12,.17,.26),11.5,ZF(.09,.12,.17),13.5,ZF(.05,.06,.08),16,.04];
 const F_HEAD=['Rajdhani Bold'], F_SEMI=['Rajdhani SemiBold'], F_MONO=['Share Tech Mono Regular'];
-const LAYERS={streets:['st-minor','st-major','st-exwy','st-label','st-label-minor'],subway:['sub','stn','stn-label'],ferries:['ferry','ferry-label'],tags:['tag-fill','tag-line','tag-label'],homes:['homes']};
+const LAYERS={streets:['st-minor','st-major','st-exwy','st-label','st-label-minor'],subway:['sub','stn','stn-label'],ferries:['ferry','ferry-label'],tags:['tag-fill','tag-line','tag-label'],homes:['homes'],marks:['marks','marks-big']};
 
 map.on('load',async()=>{
   // images
@@ -383,6 +413,8 @@ map.on('load',async()=>{
   D.homes.forEach(h=>jobs.push(loadImg(svgURL(homeSVG(h.color))).then(img=>map.addImage('home-'+h.id,img,{pixelRatio:2}))));
   jobs.push(loadImg(svgURL(`<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 72 64"><path d="${HEX}" fill="none" stroke="#01050b" stroke-width="9" stroke-linejoin="round"/><path d="${HEX}" fill="#061322" stroke="#5ac9e6" stroke-width="3.4" stroke-linejoin="round"/><path d="M36 13 52 22.3 52 41.7 36 51 20 41.7 20 22.3Z" fill="none" stroke="#5ac9e6" stroke-opacity=".35" stroke-width="1.3" stroke-dasharray="3 3"/></svg>`)).then(img=>map.addImage('cl-hex',img,{pixelRatio:2})));
   distIds.forEach(id=>jobs.push(loadImg(`img/logo-${id}.webp`).then(img=>map.addImage('logo-'+id,img,{pixelRatio:2})).catch(()=>console.warn('CitiNet: no logo for',id))));
+  jobs.push(loadImg(svgURL(markSVG('#f4ead2',0))).then(img=>map.addImage('mk-old',img,{pixelRatio:2})));
+  distIds.forEach(id=>jobs.push(loadImg(svgURL(markSVG(D.districts[id].color,1))).then(img=>map.addImage('mk-new-'+id,img,{pixelRatio:2}))));
   await Promise.all(jobs);
   map.addImage('pat-hatch',patternImg('hatch')); map.addImage('pat-dots',patternImg('dots'));
 
@@ -390,7 +422,7 @@ map.on('load',async()=>{
   src('grid',gridFC); src('lights',lightFC); src('placesRaw',placeFC); src('trains',{type:'FeatureCollection',features:[]}); src('boats',{type:'FeatureCollection',features:[]}); src('fac',{type:'FeatureCollection',features:[]}); src('facl',{type:'FeatureCollection',features:[]});
   src('land',G.land); src('districts',G.districts); src('dlab',dlabFC); src('pat',patFC); src('streets',STREETS); src('subway',G.subway);
   src('stations',G.stations); src('parks',G.parks); src('water',G.water); src('ferries',ferryFC); src('tags',tagFC); src('taglbl',tagLblFC);
-  src('homes',homeFC); src('hoods',hoodFC);
+  src('homes',homeFC); src('marks',markFC); src('hoods',hoodFC);
   src('places',placeFC,{cluster:true,clusterRadius:26,clusterMaxZoom:14,promoteId:'id'});
   const L=o=>map.addLayer(o);
   const z=(...a)=>['interpolate',['linear'],['zoom'],...a];
@@ -434,6 +466,10 @@ map.on('load',async()=>{
   L({id:'fac-hatch',type:'fill',source:'fac',filter:['==',['get','lvl'],2],paint:{'fill-pattern':'pat-hatch','fill-opacity':.35}});
   L({id:'fac-line',type:'line',source:'fac',paint:{'line-color':['get','fc'],'line-width':['match',['get','lvl'],3,3.2,2,2,1.2],'line-opacity':['match',['get','lvl'],3,1,2,.85,.7]}});
   L({id:'fac-line-dash',type:'line',source:'fac',filter:['==',['get','lvl'],1],paint:{'line-color':'#040b16','line-width':1.6,'line-dasharray':[2,2]}});
+  // landmarks: big ones show from far away, small ones only up close
+  const mark=(id,f,min)=>L({id,type:'symbol',source:'marks',minzoom:min,filter:f,layout:{'icon-image':['get','img'],'icon-size':z(10.4,.7,14,1,16.5,1.25),'icon-anchor':'bottom','icon-allow-overlap':id==='marks-big','text-field':['get','name'],'text-font':F_HEAD,'text-size':z(10.4,10,14,12.5,16.5,14),'text-letter-spacing':.06,'text-variable-anchor-offset':['literal',['top',[0,.1],'right',[-.9,-.7],'left',[.9,-.7],'bottom',[0,-1.9]]],'text-justify':'auto','text-max-width':9,'text-optional':true,'symbol-sort-key':['get','size']},
+    paint:{'text-color':'#f4ead2','text-halo-color':'#02060d','text-halo-width':2}});
+  mark('marks',['step',['zoom'],['==',['get','size'],2],13.3,['>',['get','size'],1]],12.2);
   // selection halo
   L({id:'sel-halo',type:'circle',source:'places',filter:['==',['get','id'],'__none__'],paint:{'circle-radius':z(11,15,16,24),'circle-color':'#5ac9e6','circle-opacity':.16,'circle-stroke-color':'#5ac9e6','circle-stroke-width':1.5,'circle-translate':z(11,['literal',[0,-24]],16.5,['literal',[0,-37]]),'circle-translate-anchor':'viewport'}});
   // clusters
@@ -448,6 +484,7 @@ map.on('load',async()=>{
       'text-field':['step',['zoom'],['case',['==',['get','showB'],1],['get','name'],''],13.4,['get','name'],15.4,['format',['get','name'],{},'\n',{},['get','tag'],{'font-scale':.78,'text-font':['literal',F_MONO]}]],
       'text-font':F_SEMI,'text-size':z(11.3,11.5,16,13.5),'text-variable-anchor-offset':z(11.3,['literal',['left',[1.3,-2.1],'right',[-1.3,-2.1],'bottom',[0,-3.9],'top',[0,.4]]],16.5,['literal',["left",[1.6,-2.75],"right",[-1.6,-2.75],"bottom",[0,-5],"top",[0,.4]]]),'text-justify':'auto','text-optional':true,'text-max-width':14},
     paint:{'text-color':['case',['==',['get','known'],1],'#ffffff','#c9d6e3'],'text-halo-color':'#02060d','text-halo-width':2.2}});
+  mark('marks-big',['==',['get','size'],1],10.4);// after the pins, so the big names win when space is short
   L({id:'homes',type:'symbol',source:'homes',layout:{'icon-image':['get','img'],'icon-size':z(9,.34,13,.48,16,.6),'icon-allow-overlap':true,'icon-ignore-placement':true,'text-field':['step',['zoom'],'',10.8,['get','pc']],'text-font':F_HEAD,'text-size':11,'text-offset':[0,1.2],'text-anchor':'top','text-letter-spacing':.2,'text-optional':true},
     paint:{'text-color':'#ffffff','text-halo-color':'#040b16','text-halo-width':1.8}});
 
@@ -468,9 +505,9 @@ map.on('load',async()=>{
 /* ---------- 3D city and routes: separate files, loaded once the map is up ---------- */
 const CN={map,D,G,places:D.places,esc,BEARING,intercept:null};
 function addExtras(){
-  Object.assign(CN,{select,openDrawer,pad:padFit,drawer,dbody,crumb,reset:()=>{clearSel();setHash('');}});window.__cn=CN;
+  Object.assign(CN,{visible:pad,select,togglePop,openDrawer,pad:padFit,drawer,dbody,crumb,reset:()=>{clearSel();setHash('');}});window.__cn=CN;
   const js=u=>new Promise((ok,no)=>{const e=document.createElement('script');e.src=u;e.onload=ok;e.onerror=no;document.head.appendChild(e);});
-  js('routes.js').then(()=>{window.CITINET_ROUTES(CN);$('routeBtn').hidden=false;document.body.classList.add('has-routes');}).catch(e=>console.warn('CitiNet: routes off',e));
+  js('guide.js').then(()=>{window.CITINET_GUIDE(CN);if(cur&&['place','mark'].includes(cur.kind))select(cur.kind,cur.id,false);return js('routes.js');}).then(()=>{window.CITINET_ROUTES(CN);$('routeBtn').hidden=false;document.body.classList.add('has-routes');}).catch(e=>console.warn('CitiNet: routes off',e));
   Promise.all([js('buildings.js'),js('city3d.js')]).then(()=>window.CITINET_3D(CN)).catch(e=>console.warn('CitiNet: 3D off',e));
 }
 
@@ -478,18 +515,20 @@ function addExtras(){
 const pop=new maplibregl.Popup({closeButton:false,closeOnClick:false,offset:16,className:'cn',maxWidth:'260px'});
 const byId=(a,id)=>a.find(x=>x.id===id);
 function wireInteractions(){
-  ['pins','cluster','homes','dist-fill','tag-fill'].forEach(l=>{map.on('mouseenter',l,()=>map.getCanvas().style.cursor='pointer');map.on('mouseleave',l,()=>{map.getCanvas().style.cursor='';pop.remove();});});
+  ['pins','cluster','homes','marks','marks-big','dist-fill','tag-fill'].forEach(l=>{map.on('mouseenter',l,()=>map.getCanvas().style.cursor='pointer');map.on('mouseleave',l,()=>{map.getCanvas().style.cursor='';pop.remove();});});
   map.on('mousemove','pins',e=>{const f=e.features[0],p=byId(D.places,f.properties.id);if(!p)return;
     pop.setLngLat(f.geometry.coordinates).setHTML(`<div class="hc"><i>${recId(p.id)} · ${esc(TYPENAME[p.type]||'PLACE')}</i><b>${esc(p.name)}</b><span style="color:${(D.districts[p.district]||{}).color}">${esc(p.tag)}</span><i style="display:block;margin-top:4px">GRID ${gridRef(p.lon,p.lat)} · ${fmtLL(p.lon,p.lat)}</i></div>`).addTo(map);});
   map.on('mousemove',e=>{$('ll').textContent=fmtLL(e.lngLat.lng,e.lngLat.lat);$('coords').querySelector('b').textContent=gridRef(e.lngLat.lng,e.lngLat.lat);});
   map.on('mousemove','tag-fill',e=>{const r=byId(D.rumors,e.features[0].properties.id);if(r)pop.setLngLat(e.lngLat).setHTML(`<div class="hc"><i>STREET TAG · UNVERIFIED</i><b>${esc(r.name)}</b></div>`).addTo(map);});
   map.on('click',e=>{
+    if(e.originalEvent.target.closest('.mk'))return;
     if(CN.intercept&&CN.intercept(e))return;
-    const hits=map.queryRenderedFeatures(e.point,{layers:['dist-logo-far','pins','cluster','homes','lm','tag-fill','dist-fill'].filter(l=>map.getLayer(l)&&map.getLayoutProperty(l,'visibility')!=='none')});
+    const hits=map.queryRenderedFeatures(e.point,{layers:['dist-logo-far','pins','cluster','homes','marks','marks-big','lm','tag-fill','dist-fill'].filter(l=>map.getLayer(l)&&map.getLayoutProperty(l,'visibility')!=='none')});
     if(!hits.length){return;}
     const h=hits[0],L=h.layer.id;
     if(L==='cluster'){map.getSource('places').getClusterExpansionZoom(h.properties.cluster_id).then(zm=>map.easeTo({center:h.geometry.coordinates,zoom:Math.min(zm+.3,17)}));return;}
-    if(L==='lm'){const p=byId(D.places,h.properties.id);if(p)return select('place',p.id,true);}
+    if(L==='lm'){const p=byId(D.places,h.properties.id);if(p)return select('place',p.id,true);if(byId(D.landmarks,h.properties.id))return select('mark',h.properties.id,true);}
+    if(L==='marks'||L==='marks-big')return select('mark',h.properties.id,true);
     if(L==='dist-logo-far')return select('district',h.properties.id,true);
     if(L==='pins')return select('place',h.properties.id,true);
     if(L==='homes')return select('home',h.properties.id,true);
@@ -518,7 +557,7 @@ $('keyBtn').onclick=()=>togglePop($('keyBtn'),$('keyPop'));
 $('facBtn').onclick=()=>togglePop($('facBtn'),$('facPop'));
 function buildKey(){
   let h=`<img src="${svgURL(iconSVG('landmark',1,0))}" alt=""><span>Visited by the crew</span><img src="${svgURL(iconSVG('landmark',0,0))}" alt=""><span>Listed, not visited</span><img src="${svgURL(iconSVG('landmark',0,1))}" alt=""><span>New since last session</span>`;
-  h+=`<span class="sw" style="border:1.5px dashed #ffb347;border-radius:50%"></span><span>Street tag (unverified)</span><img src="${svgURL(homeSVG('#9b6dff'))}" alt=""><span>Crew home</span>`;
+  h+=`<span class="sw" style="border:1.5px dashed #ffb347;border-radius:50%"></span><span>Street tag (unverified)</span><img src="${svgURL(homeSVG('#9b6dff'))}" alt=""><span>Crew home</span><img src="${svgURL(markSVG('#f4ead2',0))}" alt=""><span>Landmark from old New York</span><img src="${svgURL(markSVG('#5ac9e6',1))}" alt=""><span>Landmark built since 2027</span>`;
   h+=`<span class="sw" style="border-radius:50%;background:#0a1422;border:1.5px solid #7fb6d3"></span><span>Group of places (zoom in)</span>`;
   Object.keys(CATNAME).filter(c=>D.places.some(p=>p.cat===c)).forEach(c=>{h+=`<img src="${svgURL(iconSVG(c,1,0))}" alt=""><span><b style="color:${CATCOLOR[c]};font-weight:400">■</b> ${CATNAME[c]}</span>`;});
   $('keyList').innerHTML=h;
@@ -550,7 +589,7 @@ function setFaction(f){
   else{$('facLegend').innerHTML='';$('modechip').classList.remove('on');}
   $('facBtn').setAttribute('aria-pressed',String(!!f));
 }
-document.addEventListener('click',e=>{if(!e.target.closest('.pop,.tool'))document.querySelectorAll('.pop').forEach(p=>p.classList.remove('on')),$('keyBtn').setAttribute('aria-pressed','false');});
+document.addEventListener('click',e=>{if(!e.target.closest('.pop,.tool,.here'))document.querySelectorAll('.pop').forEach(p=>p.classList.remove('on')),$('keyBtn').setAttribute('aria-pressed','false');});
 
 /* ---------- drawer ---------- */
 const drawer=$('drawer'), dbody=$('dbody'), crumb=$('crumb');
@@ -560,12 +599,14 @@ $('close').onclick=closeDrawer;
 $('indexBtn').onclick=()=>{if(drawer.classList.contains('on')&&!cur)closeDrawer();else{clearSel();renderIndex();openDrawer();}};
 const distChip=id=>{const d=D.districts[id];return d?`<span class="chip" data-go-district="${id}" style="--c:${d.color}">${esc(d.code)} ${esc(d.name.toUpperCase())}</span>`:'';};
 const rowPlace=p=>{const d=D.districts[p.district]||{};return `<div class="row" data-place="${p.id}"><img src="${svgURL(iconSVG(p.cat,p.known?1:0,p.isNew?1:0))}" alt="">${esc(p.name)}${p.isNew?' <span class="n">NEW</span>':''}<span class="meta">${esc(p.area||d.code||'')}</span></div>`;};
+const rowMark=l=>`<div class="row" data-mark="${l.id}"><img src="${svgURL(markSVG(l.built==='new'?D.districts[l.district].color:'#f4ead2',l.built==='new'))}" alt="">${esc(l.name)}<span class="meta">${esc((D.districts[l.district]||{}).name||'')}</span></div>`;
+const whereBox=(p,id)=>{const t=CN.where&&CN.where(p.lon,p.lat,id);return t?`<div class="list"><h5>HOW TO FIND IT</h5><div class="find">${t}</div></div>`:'';};
 const rowTag=r=>`<div class="row" data-rumor="${r.id}" style="--c:#ffb347"><span class="sw"></span>${esc(r.name)}<span class="meta">TAG</span></div>`;
 function deepLink(kind,id){return location.href.split('#')[0]+'#'+(kind==='district'?'district':'loc')+'='+id;}
 function actions(kind,id,distId){const d=D.districts[distId];let h='<div class="actions">';
-  if(d&&d.notion)h+=`<a class="btn" href="${esc(d.notion)}" target="_blank" rel="noopener">OPEN IN CITINET ↗</a>`;
+  if(d&&d.notion&&kind!=='mark')h+=`<a class="btn" href="${esc(d.notion)}" target="_blank" rel="noopener">OPEN IN CITINET ↗</a>`;
   if(kind!=='home')h+=`<button class="btn" data-copy="${esc(deepLink(kind,id))}">COPY LINK</button>`;
-  if(kind==='place'||kind==='home'){const rid=(kind==='home'?'home:':'')+id;h+=`<button class="btn rbtn" data-route="from>${esc(rid)}">ROUTE FROM</button><button class="btn rbtn" data-route="to>${esc(rid)}">ROUTE TO</button>`;}
+  if(kind==='place'||kind==='home'||kind==='mark'){const rid=(kind==='home'?'home:':'')+id;h+=`<button class="btn rbtn" data-route="from>${esc(rid)}">ROUTE FROM</button><button class="btn rbtn" data-route="to>${esc(rid)}">ROUTE TO</button>`;}
   return h+'</div><div class="linkout"></div>';}
 let cur=null;
 function renderIndex(){
@@ -574,6 +615,7 @@ function renderIndex(){
   let h=`<div class="kicker"><span class="chip new">${esc(D.stamp)}</span></div><h2>New York, 2076</h2><div class="ptext">Nine zones, indexed for public access. Select a zone or a place to pull its record. Dashed orange circles are street tags: unverified and user-submitted.</div>`;
   if(news.length)h+=`<div class="list"><h5>NEW SINCE LAST SESSION</h5>${news.map(rowPlace).join('')}</div>`;
   h+=`<div class="list"><h5>ZONES</h5>${distIds.map(id=>{const d=D.districts[id];return `<div class="row" data-district="${id}" style="--c:${d.color}"><span class="sw"></span>${esc(d.name)}<span class="meta">${esc(d.code)}</span></div>`;}).join('')}</div>`;
+  h+=`<div class="list"><h5>LANDMARKS TO STEER BY</h5>${D.landmarks.filter(l=>l.size===1).map(rowMark).join('')}</div>`;
   h+=`<div class="list"><h5>CREW</h5>${D.homes.map(m=>`<div class="row" data-home="${m.id}" style="--c:${m.color}"><span class="sw"></span>${esc(m.pc)}<span class="meta">${esc((D.districts[m.district]||{}).name||'')}</span></div>`).join('')}</div>`;
   dbody.innerHTML=h; dbody.scrollTop=0;
 }
@@ -589,6 +631,7 @@ function select(kind,id,fly){
     h+=actions('district',id,id);
     if(fac.length)h+=`<div class="list"><h5>WHO'S HERE · PUBLIC REPUTATION</h5>${fac.map(f=>`<div class="fac">${esc(f)}<span class="${D.factions[f][id]===3?'l3':''}">${LV[D.factions[f][id]]}</span></div>`).join('')}</div>`;
     h+=`<div class="list"><h5>LISTED PLACES (${inD.length})</h5>${inD.map(rowPlace).join('')}</div>`;
+    const ms=D.landmarks.filter(l=>l.district===id);if(ms.length)h+=`<div class="list"><h5>LANDMARKS (${ms.length})</h5>${ms.map(rowMark).join('')}</div>`;
     if(rs.length)h+=`<div class="list"><h5>STREET TAGS</h5>${rs.map(rowTag).join('')}</div>`;
     const m=['match',['get','id'],id,.3,.05];if(!curFaction)map.setPaintProperty('dist-fill','fill-opacity',m);map.setFilter('sel-zone',['==',['get','id'],id]);
     setHash('district='+id);
@@ -597,13 +640,21 @@ function select(kind,id,fly){
   if(kind==='place'){const p=byId(D.places,id);if(!p)return;const d=D.districts[p.district]||{};
     crumb.innerHTML=`<a data-index="1">INDEX</a> › <a data-go-district="${p.district}">${esc((d.name||'').toUpperCase())}</a>${p.area?' › '+esc(p.area.toUpperCase()):''}`;
     h=`<div class="kicker">${esc(TYPENAME[p.type]||'PLACE')} ${distChip(p.district)}${p.isNew?' <span class="chip new">NEW</span>':''}${p.known?' <span class="chip vis">VISITED</span>':''}</div><h2>${esc(p.name)}</h2><div class="tagline" style="--c:${d.color}">${esc(p.tag)}</div><div class="ptext">${esc(p.text)}</div>`;
-    h+=actions('place',id,p.district);
+    h+=whereBox(p,id)+actions('place',id,p.district);
     const near=D.places.filter(q=>q.id!==p.id&&q.area&&q.area===p.area);
     if(near.length)h+=`<div class="list"><h5>ALSO IN ${esc((p.area||'').toUpperCase())}</h5>${near.map(rowPlace).join('')}</div>`;
     map.setFilter('sel-halo',['==',['get','id'],id]); lockOn(p);
     map.setPaintProperty('pins','icon-opacity',['case',['==',['get','id'],id],1,.5]);map.setPaintProperty('pins','text-opacity',['case',['==',['get','id'],id],1,.45]);
     setHash('loc='+id);
     if(fly){openDrawer();map.easeTo({center:[p.lon,p.lat],zoom:Math.max(map.getZoom(),15.6),bearing:BEARING,padding:pad()});}
+  }
+  if(kind==='mark'){const l=byId(D.landmarks,id);if(!l)return;const d=D.districts[l.district]||{};
+    crumb.innerHTML=`<a data-index="1">INDEX</a> › <a data-go-district="${l.district}">${esc((d.name||'').toUpperCase())}</a> › LANDMARK`;
+    h=`<div class="kicker">LANDMARK ${distChip(l.district)} <span class="chip">${l.built==='new'?'BUILT SINCE 2027':'OLD NEW YORK'}</span></div><h2>${esc(l.name)}</h2><div class="tagline" style="--c:${d.color}">${esc(l.tag)}</div><div class="ptext">${esc(l.text)}</div>`+whereBox(l,id)+actions('mark',id,l.district);
+    const km=p=>Math.hypot((p.lon-l.lon)*84.3,(p.lat-l.lat)*111.3),near=D.places.map(p=>[km(p),p]).filter(x=>x[0]<1.1).sort((a,b)=>a[0]-b[0]).slice(0,6);
+    if(near.length)h+=`<div class="list"><h5>PLACES CLOSE BY</h5>${near.map(x=>rowPlace(x[1])).join('')}</div>`;
+    setHash('loc='+id);
+    if(fly){openDrawer();map.easeTo({center:[l.lon,l.lat],zoom:/bridge|verrazzano|skyport|fresh/.test(id)?14:Math.max(map.getZoom(),15.1),bearing:BEARING,padding:pad()});}
   }
   if(kind==='rumor'){const r=byId(D.rumors,id);if(!r)return;const d=D.districts[r.district]||{};
     crumb.innerHTML=`<a data-index="1">INDEX</a> › <a data-go-district="${r.district}">${esc((d.name||'').toUpperCase())}</a> › STREET TAG`;
@@ -625,11 +676,12 @@ function clearSel(){cur=null;if(reticle){reticle.remove();reticle=null;}if(!map.
   if(!curFaction)map.setPaintProperty('dist-fill','fill-opacity',FILL_OP);map.setPaintProperty('pins','icon-opacity',curFaction?.4:1);}
 function bbox(g){let a=[180,90,-180,-90];const walk=c=>{if(typeof c[0]==='number'){a[0]=Math.min(a[0],c[0]);a[1]=Math.min(a[1],c[1]);a[2]=Math.max(a[2],c[0]);a[3]=Math.max(a[3],c[1]);}else c.forEach(walk);};walk(g.coordinates);return [[a[0],a[1]],[a[2],a[3]]];}
 drawer.addEventListener('click',e=>{
-  const t=e.target.closest('[data-place],[data-district],[data-rumor],[data-home],[data-go-district],[data-copy],[data-index]');if(!t)return;
+  const t=e.target.closest('[data-place],[data-mark],[data-district],[data-rumor],[data-home],[data-go-district],[data-copy],[data-index]');if(!t)return;
   if(t.dataset.copy){const link=t.dataset.copy,out=drawer.querySelector('.linkout');const show=()=>{if(out){out.style.display='block';out.textContent=link;}};
     try{navigator.clipboard.writeText(link).then(()=>{t.textContent='COPIED';show();},show);}catch(_){show();}return;}
   if(t.dataset.index){clearSel();setHash('');renderIndex();return;}
   if(t.dataset.place)select('place',t.dataset.place,true);
+  else if(t.dataset.mark)select('mark',t.dataset.mark,true);
   else if(t.dataset.district)select('district',t.dataset.district,true);
   else if(t.dataset.goDistrict)select('district',t.dataset.goDistrict,true);
   else if(t.dataset.rumor)select('rumor',t.dataset.rumor,true);
@@ -642,20 +694,23 @@ const q=$('q'), results=$('results');
 q.addEventListener('input',()=>{
   const f=q.value.trim().toLowerCase(); if(!f){results.classList.remove('on');return;}
   const P=D.places.filter(p=>(p.name+' '+p.tag+' '+(p.area||'')+' '+p.type).toLowerCase().includes(f)).slice(0,8);
+  const K=D.landmarks.filter(l=>(l.name+' '+l.tag).toLowerCase().includes(f)).slice(0,8);
   const Z=distIds.filter(id=>D.districts[id].name.toLowerCase().includes(f));
   const R=D.rumors.filter(r=>(r.name+' '+r.tag).toLowerCase().includes(f));
   const S=G.stations.features.filter(s=>s.properties.n.toLowerCase().includes(f)).slice(0,6);
   let h='';
   if(Z.length)h+=`<div class="list" style="margin:8px 10px"><h5>ZONES</h5>${Z.map(id=>`<div class="row" data-district="${id}" style="--c:${D.districts[id].color}"><span class="sw"></span>${esc(D.districts[id].name)}</div>`).join('')}</div>`;
   if(P.length)h+=`<div class="list" style="margin:8px 10px"><h5>PLACES</h5>${P.map(rowPlace).join('')}</div>`;
+  if(K.length)h+=`<div class="list" style="margin:8px 10px"><h5>LANDMARKS</h5>${K.map(rowMark).join('')}</div>`;
   if(R.length)h+=`<div class="list" style="margin:8px 10px"><h5>STREET TAGS</h5>${R.map(rowTag).join('')}</div>`;
   if(S.length)h+=`<div class="list" style="margin:8px 10px"><h5>SUBWAY</h5>${S.map(s=>`<div class="row" data-stn="${esc(s.properties.n)}" data-ll="${s.geometry.coordinates.join(',')}" style="--c:#fff"><span class="sw"></span>${esc(s.properties.n)}<span class="meta">${esc(s.properties.r)}</span></div>`).join('')}</div>`;
   results.innerHTML=h||'<div class="empty">NO MATCHES IN PUBLIC RECORD.</div>'; results.classList.add('on');
 });
 results.addEventListener('click',e=>{
-  const t=e.target.closest('[data-place],[data-district],[data-rumor],[data-stn]');if(!t)return;
+  const t=e.target.closest('[data-place],[data-mark],[data-district],[data-rumor],[data-stn]');if(!t)return;
   results.classList.remove('on'); q.blur();
   if(t.dataset.place)select('place',t.dataset.place,true);
+  else if(t.dataset.mark)select('mark',t.dataset.mark,true);
   else if(t.dataset.district)select('district',t.dataset.district,true);
   else if(t.dataset.rumor)select('rumor',t.dataset.rumor,true);
   else if(t.dataset.stn){const ll=t.dataset.ll.split(',').map(Number);map.easeTo({center:ll,zoom:15.8,bearing:BEARING,padding:pad()});
@@ -724,6 +779,7 @@ function fromHash(){
   if(!m){if(innerWidth>=1200&&!embedded){renderIndex();openDrawer();map.jumpTo({center:CORE_C,zoom:coreZoom(),padding:pad()});}return;}
   if(m[1]==='district'&&D.districts[m[2]])select('district',m[2],true);
   else if(byId(D.places,m[2]))select('place',m[2],true);
+  else if(byId(D.landmarks,m[2]))select('mark',m[2],true);
   else if(byId(D.rumors,m[2]))select('rumor',m[2],true);
 }
 window.addEventListener('hashchange',fromHash);

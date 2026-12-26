@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {MODELS} from './landmark-models.mjs';
 const ROOT=path.join(path.dirname(fileURLToPath(import.meta.url)),'..');
 const ctx={window:{}};vm.createContext(ctx);
 for(const f of ['streets.js','geo.js','data.js'])vm.runInContext(fs.readFileSync(path.join(ROOT,f),'utf8'),ctx);
@@ -60,7 +61,7 @@ const LM={
   'records-hall':[[0,0,86,58,M,0,8,'w'],[0,0,72,44,M,8,46,'b'],[0,0,78,50,M,46,52,'w'],[0,0,26,26,M,52,150,'b'],[0,0,30,30,M,150,155,'a']],
   'canyon':[...tiers(56,50,420,4)],
   'crowngate':[[0,0,120,70,M,0,16,'w'],[0,0,124,74,M,16,20,'a'],[-34,0,40,46,M,20,560,'b'],[34,0,40,46,M,20,480,'b'],[0,0,40,16,M,300,316,'a'],[-34,0,43,49,M,560,566,'w'],[34,0,43,49,M,480,486,'w']],
-  'enclaves':[[0,0,78,78,M,0,610,'k'],[0,0,82,82,M,150,154,'a'],[0,0,82,82,M,380,384,'a'],[0,0,82,82,M,606,612,'w']],
+  'enclaves':[[0,0,110,90,M,0,16,'k'],[0,0,114,94,M,16,19,'a'],[-30,0,26,40,M,0,230,'b'],[30,0,26,40,M,0,190,'b'],[-30,0,29,43,M,226,230,'a'],[30,0,29,43,M,186,190,'a']],
   'lifeline':[[0,0,64,52,M,0,230,'b'],[0,0,80,80,M,230,236,'w'],[0,0,30,8,M,236,240,'c'],[0,0,8,30,M,236,240,'c']],
   'winter-garden':[[0,0,90,60,M,0,18,'g'],[0,0,60,40,M,18,30,'g']],
   'orchid-hq':[...tiers(70,60,360,3,45),[0,0,20,20,45,360,430,'w']],
@@ -83,19 +84,26 @@ const H0={corp:220,clinic:30,club:36,bar:24,food:14,civic:36,media:60,workshop:1
 const landmarks={};
 D.places.forEach(p=>{const s=LM[p.id]||[[0,0,34,28,p.lon<-73.93&&p.lat>40.7?M:0,0,H0[p.type]||18,'b'],[0,0,37,31,p.lon<-73.93&&p.lat>40.7?M:0,H0[p.type]||18,(H0[p.type]||18)+4,'c']];
   landmarks[p.id]=s.map(b=>b.map(v=>typeof v==='number'?Math.round(v*10)/10:v));const [x,y]=xy([p.lon,p.lat]);disc(x,y,Math.max(...s.map(b=>Math.hypot(b[0],b[1])+Math.max(b[2],b[3])*.55))+4);});
+/* the landmarks in data.js: their models are in landmark-models.mjs */
+const r1=v=>typeof v==='number'?Math.round(v*10)/10:v;
+const ALONE={'governors-island':1300,'statue-of-liberty':260,'embers-rikers':620,'kennedy-skyport':900,'laguardia':420,'unisphere':260,'fresh-kills':500,'yankee-stadium':170,'washington-arch':90};// metres kept free of ordinary buildings around it
+(D.landmarks||[]).forEach(l=>{const m=MODELS[l.id]?MODELS[l.id](l):[[0,0,50,40,M,0,120,'b'],[0,0,53,43,M,116,121,'a']];if(!MODELS[l.id])console.warn('no model yet for',l.id,'(it gets a plain tower)');
+  landmarks[l.id]=m.map(b=>b.map(r1));const [x,y]=xy([l.lon,l.lat]);if(ALONE[l.id])disc(x,y,ALONE[l.id]);
+  // keep the ground under it free of other buildings; long shapes such as bridges are cleared piece by piece
+  m.forEach(b=>{if(b[0]==='o')disc(x+b[1],y+b[2],Math.min(b[3],110)+4);else{const n=Math.max(1,Math.ceil(b[2]/30)),c=Math.cos(b[4]*Math.PI/180),q=Math.sin(b[4]*Math.PI/180);for(let i=0;i<n;i++){const u=(-.5+(i+.5)/n)*b[2];disc(x+b[0]+u*c,y+b[1]+u*q,Math.max(b[2]/n,b[3])*.6+3);}}});});
 /* megabuildings: big shapes you can navigate by. None of them is a listed place. n: how many · kind: the shape (drawn in city3d.js) · h: height · apart: metres between them */
 const MEGA={
-  crownspine:{n:7, kind:'twin', h:[430,640],apart:620},
-  ledger:    {n:3, kind:'twin', h:[360,480],apart:420},
-  neonward:  {n:6, kind:'sign', h:[190,290],apart:560},
+  crownspine:{n:4, kind:'twin', h:[430,640],apart:620},
+  ledger:    {n:1, kind:'twin', h:[360,480],apart:420},
+  neonward:  {n:5, kind:'sign', h:[190,290],apart:560},
   velvet:    {n:4, kind:'sign', h:[140,200],apart:650},
-  northwall: {n:6, kind:'block',h:[170,240],apart:1100},
+  northwall: {n:4, kind:'block',h:[170,240],apart:1100},
   scrapwick: {n:5, kind:'works',h:[110,170],apart:1100},
   harborline:{n:4, kind:'works',h:[100,150],apart:900},
-  grid:      {n:16,kind:'block',h:[280,430],apart:1900}
+  grid:      {n:9, kind:'block',h:[280,430],apart:1900}
 };
 const mega=[];
-{const spots=D.places.map(p=>xy([p.lon,p.lat])),hoods=D.neighborhoods.map(n=>xy([n.lon,n.lat]));
+{const spots=[...D.places,...(D.landmarks||[])].map(p=>xy([p.lon,p.lat])),hoods=D.neighborhoods.map(n=>xy([n.lon,n.lat]));
  const dry=(x,y,r,z)=>{for(let a=0;a<16;a++)for(const k of [0,.5,1]){const i=Math.floor((y+Math.sin(a*Math.PI/8)*r*k-Y0)/R)*W+Math.floor((x+Math.cos(a*Math.PI/8)*r*k-X0)/R);if(!open0[i]||ids[zone[i]-1]!==z)return false;}return true;};
  for(const [z,m] of Object.entries(MEGA)){const zi=ids.indexOf(z)+1;let x1=W,x2=0,y1=H,y2=0;for(let y=0;y<H;y+=8)for(let x=0;x<W;x+=8)if(zone[y*W+x]===zi){x1=Math.min(x1,x);x2=Math.max(x2,x);y1=Math.min(y1,y);y2=Math.max(y2,y);}
   const mine=[];for(let t=0;t<60000&&mine.length<m.n;t++){const x=X0+(x1+(x2-x1)*rnd())*R,y=Y0+(y1+(y2-y1)*rnd())*R;

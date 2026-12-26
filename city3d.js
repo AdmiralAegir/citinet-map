@@ -25,14 +25,16 @@ const body=[],glow=[];{let x=0,y=0;for(let i=0,n=0;i<B.b.length;i+=7,n++){x+=B.b
   else{add(w,d,0,h,v%3);if(z==='grid'?v<3:z==='neonward'?v<4:v<2)band(w+1.5,d+1.5,h*.72,h*.72+2.2);
     if(z==='neonward'&&v>6)glow.push(F({z,t:T,b:h*.25,h:h*1.2},box(x+w*.4,y,3,8,t)));}
 }}
-/* landmarks: the listed places, in their district's colour */
-const lm=[];places.forEach(p=>{const s=B.landmarks[p.id];if(!s)return;const x=(p.lon-B.o[0])*MX,y=(p.lat-B.o[1])*MY,c=col[p.district];
-  const C={b:mix(c,'#0a1422',.12),a:mix(c,'#ffffff',.55),w:'#f3f8ff',k:'#0b0e16',c:p.fc||c,g:'#5fe39a',r:'#e8453c'};
-  s.forEach(([dx,dy,w,d,t,b,h,k])=>lm.push(F({id:p.id,c:C[k]||c,b,h},box(x+dx,y+dy,w,d,t))));});
+/* landmarks and listed places: hand-made models, in their district's colour */
+const ring=(x,y,r,hole)=>{const n=r>60?40:r>20?28:16,c=(q,rev)=>{const o=[];for(let i=0;i<=n;i++){const a=(rev?-i:i)*2*Math.PI/n;o.push(ll(x+Math.cos(a)*q,y+Math.sin(a)*q));}return o;};return {type:'Polygon',coordinates:hole>0?[c(r),c(hole,true)]:[c(r)]};};
+const lm=[];[...places,...(D.landmarks||[]).map(l=>({...l,mark:1}))].forEach(p=>{const s=B.landmarks[p.id];if(!s)return;const x=(p.lon-B.o[0])*MX,y=(p.lat-B.o[1])*MY,c=col[p.district];
+  const C={b:mix(c,'#0a1422',p.mark?.45:.12),a:mix(c,'#ffffff',.45),w:'#f3f8ff',k:p.mark?'#1a2233':'#0b0e16',c:p.fc||c,g:'#4fae7a',r:'#e8453c',s:'#cfc4a8',m:'#8398b3',o:'#ffc95c',n:'#cc8a5e',t:'#63b9a2',h:'#ff5fae',c5:'#5ac9e6'};
+  s.forEach(q=>{if(q[0]==='o'){const [,dx,dy,r,hole,b,h,k]=q;lm.push(F({id:p.id,m:p.mark?1:0,c:C[k]||c,b,h},ring(x+dx,y+dy,r,hole)));return;}
+    const [dx,dy,w,d,t,b,h,k]=q;lm.push(F({id:p.id,m:p.mark?1:0,c:C[k]||c,b,h},box(x+dx,y+dy,w,d,t)));});});
 (B.runs||[]).forEach(r=>r.s.forEach(([x1,y1,x2,y2])=>{const l=Math.hypot(x2-x1,y2-y1);if(l<2)return;lm.push(F({id:r.id,c:mix(col[r.d],'#0a1422',.25),b:r.base,h:r.top},box((x1+x2)/2,(y1+y2)/2,l+r.w*.6,r.w,Math.atan2(y2-y1,x2-x1)*180/Math.PI)));}));
 
 /* megabuildings and skybridges */
-const mg=[],ring=(x,y,r,w)=>{const c=(q,rev)=>{const o=[];for(let i=0;i<=28;i++){const a=(rev?-i:i)*Math.PI/14;o.push(ll(x+Math.cos(a)*q,y+Math.sin(a)*q));}return o;};return {type:'Polygon',coordinates:[c(r),c(r-w,true)]};};
+const mg=[];
 (B.mega||[]).forEach(([kind,z,x,y,t,h],i)=>{const c=col[z],dark=mix('#0d1626',c,.2),mid=mix('#0d1626',c,.34),lit=mix(c,'#ffffff',.25),r=t*Math.PI/180;
   const b=(u,v,w,d,lo,hi,k)=>mg.push(F({c:k,b:lo,h:hi},box(x+u*Math.cos(r)-v*Math.sin(r),y+u*Math.sin(r)+v*Math.cos(r),w,d,t)));
   if(kind==='block'){// four walls around an open shaft, on legs, with lit floors
@@ -43,7 +45,7 @@ const mg=[],ring=(x,y,r,w)=>{const c=(q,rev)=>{const o=[];for(let i=0;i<=28;i++)
     b(0,0,118,70,0,h*.1,mid);b(0,0,121,73,h*.1,h*.1+4,lit);
     for(const [u,k] of [[-34,1],[34,.84]]){b(u,0,40,52,h*.1,h*k*.6,dark);b(u*.9,0,30,40,h*k*.6,h*k,mid);b(u,0,43,55,h*k*.6-5,h*k*.6,lit);b(u*.9,-20.5,4,3,h*k*.6,h*k,lit);}
     for(const k of [.34,.52])b(0,0,34,20,h*k,h*k+14,mid),b(0,0,34,22,h*k+14,h*k+17,lit);
-    mg.push(F({c:lit,b:h*1.07,h:h*1.07+7},ring(x,y,52,7)));}
+    mg.push(F({c:lit,b:h*1.07,h:h*1.07+7},ring(x,y,52,45)));}
   if(kind==='sign'){// a tower that carries giant screens
     b(0,0,60,46,0,h*.2,mid);b(0,0,44,34,h*.2,h,dark);b(0,0,47,37,h-4,h,lit);
     b(0,-20,30,4,h*.3,h*.86,lit);b(25,0,4,24,h*.42,h*.94,mix(c,i%2?'#ffd166':'#5ac9e6',.75));b(-34,0,18,4,h*.24,h*.6,mix(c,'#ffffff',.6));}
@@ -74,6 +76,7 @@ map.on('mouseenter','lm',()=>map.getCanvas().style.cursor='pointer');map.on('mou
 /* the 3D switch */
 const btn=document.getElementById('b3d');let on=false;
 function set(v,move,keep=true){on=v;btn.setAttribute('aria-pressed',String(v));LAYERS.forEach(l=>map.setLayoutProperty(l,'visibility',v?'visible':'none'));
+  ['marks','marks-big'].forEach(l=>map.setPaintProperty(l,'icon-opacity',v?['interpolate',['linear'],['zoom'],13.6,1,14.2,0]:1));// up close the model itself is the sign
   map.setMaxPitch(v?65:0.01);if(move)map.easeTo({pitch:v&&map.getZoom()>10.9?52:0,bearing:CN.BEARING,duration:700});if(keep)try{localStorage.setItem('cn-3d',v?'1':'0');}catch(_){}
   map[v?'dragRotate':'dragRotate'][v?'enable':'disable']();map.touchPitch[v?'enable':'disable']();}
 btn.hidden=false;btn.onclick=()=>set(!on,true);
