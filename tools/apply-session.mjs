@@ -275,7 +275,7 @@ function serialize() {
   out.push(`  districts: ${JSON.stringify(D.districts, null, 2).replace(/\n/g, '\n  ')},`);
   if (D.checkpoints) out.push(`  // route planner: known checkpoints and the time they add. enter = one zone, between = the line between two zones\n  checkpoints: ${JSON.stringify(D.checkpoints, null, 2).replace(/\n/g, '\n  ')},`);
   if (D.logosFar) out.push(`  // where a zone's logo stands in the whole-city view, when its own spot is too crowded\n  logosFar: ${line(D.logosFar)},`);
-  if (D.landmarks) out.push(`  // landmarks: buildings to find your way by. built: "old" stood before 2027, "new" was built since. size: 1 is visible from far away, 3 only up close.\n  // Each one has a 3D model in tools/landmark-models.mjs\n  landmarks: [\n${D.landmarks.map(x => '    ' + line(x)).join(',\n')}\n  ],`);
+  if (D.landmarks) out.push(`  // landmarks: buildings to find your way by. built: "old" is from old New York, "new" was built in the decades before 2076. size: 1 is visible from far away, 3 only up close.\n  // Each one has a 3D model in tools/landmark-models.mjs\n  landmarks: [\n${D.landmarks.map(x => '    ' + line(x)).join(',\n')}\n  ],`);
   for (const k of ['places', 'rumors', 'homes', 'neighborhoods'])
     out.push(`  ${k}: [\n${D[k].map(x => '    ' + line(x)).join(',\n')}\n  ],`);
   out.push(`  factions: ${JSON.stringify(D.factions, null, 2).replace(/\n/g, '\n  ')},`);
