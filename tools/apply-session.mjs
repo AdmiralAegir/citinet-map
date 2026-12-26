@@ -273,6 +273,8 @@ function serialize() {
   out.push(`  stamp: ${line(D.stamp)},`);
   out.push(`  applied: ${line(D.applied)},`);
   out.push(`  districts: ${JSON.stringify(D.districts, null, 2).replace(/\n/g, '\n  ')},`);
+  if (D.checkpoints) out.push(`  // route planner: known checkpoints and the time they add. enter = one zone, between = the line between two zones\n  checkpoints: ${JSON.stringify(D.checkpoints, null, 2).replace(/\n/g, '\n  ')},`);
+  if (D.logosFar) out.push(`  // where a zone's logo stands in the whole-city view, when its own spot is too crowded\n  logosFar: ${line(D.logosFar)},`);
   for (const k of ['places', 'rumors', 'homes', 'neighborhoods'])
     out.push(`  ${k}: [\n${D[k].map(x => '    ' + line(x)).join(',\n')}\n  ],`);
   out.push(`  factions: ${JSON.stringify(D.factions, null, 2).replace(/\n/g, '\n  ')},`);

@@ -136,6 +136,13 @@ window.CITINET = {
       "pattern": "dots"
     }
   },
+  // route planner: known checkpoints and the time they add. enter = one zone, between = the line between two zones
+  checkpoints: [
+    {"enter":"ledger","name":"CrownKey Phase 2 checkpoint screens entry to the Ledger.","minutes":4},
+    {"between":["crownspine","neonward"],"name":"Halcyon corridor checkpoint between Crownspine and Neon Ward.","minutes":6}
+  ],
+  // where a zone's logo stands in the whole-city view, when its own spot is too crowded
+  logosFar: {"velvet":[-74.10,40.80],"neonward":[-74.13,40.762],"ledger":[-74.155,40.722],"harborline":[-74.085,40.672]},
   places: [
     {"id":"civic-steps","name":"Civic Steps","district":"ledger","area":"Civic Steps","type":"civic","lat":40.7142,"lon":-74.0018,"tag":"The city's public stage.","text":"Marble stairs worn into shallow bowls by three generations of press conferences. A CrownKey Phase 2 checkpoint now screens entry to the district.","known":true,"isNew":false},
     {"id":"court-spine","name":"The Court Spine","district":"ledger","area":"The Court Spine","type":"civic","lat":40.717,"lon":-74.0012,"tag":"Courthouses old and new.","text":"The judgment corridor: courts, chambers, the DA's offices and the paper rivers running between them.","known":false,"isNew":false},

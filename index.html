@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CitiNet // NYC Zone Map</title>
+<meta name="claude:search" content="Interactive map of a fictional New York City in 2076 for a tabletop campaign: nine zones with logos, listed places, 3D buildings and a route planner for car, transit, walking and AV. Dark neon city map, like a game map.">
 <meta name="description" content="CitiNet public node: the zone map of New York City, 2076. Nine zones, listed places, street tags, live transit.">
 <meta property="og:title" content="CitiNet // NYC Zone Map">
 <meta property="og:description" content="New York, 2076. Nine zones, indexed for public access.">
@@ -175,6 +176,25 @@ h2.glitch{animation:glitch .42s steps(2,end) 1}
 .pop .opt i{display:inline-block;width:9px;height:9px;margin-right:8px;vertical-align:0}
 .tool.fx[aria-pressed=false] svg{opacity:.5}
 @media (prefers-reduced-motion:reduce){.drawer{transition:none}h2.glitch{animation:none}.reticle i,.reticle b{animation:none;opacity:1}}
+/* logos, 3D and routes */
+.dlogo{float:right;width:92px;height:92px;margin:-4px 0 8px 10px}
+.tool.txt{font-family:var(--mono);font-size:12px;color:var(--dim)}.tool.txt[aria-pressed=true]{color:var(--chrome)}.tool[hidden]{display:none}
+#routeBtn{color:#ffd166}
+.rsel{display:flex;align-items:center;gap:10px;margin-top:8px}
+.rsel b,.rmark{width:26px;height:26px;display:grid;place-items:center;border-radius:50%;background:#ffd166;color:#10141c;font:700 15px var(--head);flex:none}
+.rmark{border:2px solid #02060d;z-index:3}
+.rsel select{flex:1;height:44px;background:#071120;border:1px solid var(--line);color:var(--text);font:600 16px var(--head);padding:0 8px;border-radius:0}
+.rmodes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:16px}
+.rmodes button{min-height:52px;background:#071120;border:1px solid var(--line);font:700 17px var(--head);cursor:pointer;padding:4px 2px}
+.rmodes small{display:block;font:400 10px var(--mono);letter-spacing:.08em;color:var(--c)}
+.rmodes button[aria-pressed=true]{border-color:var(--c);box-shadow:inset 0 -3px 0 var(--c);background:#0c2034}.rmodes button:disabled{opacity:.4;cursor:default}
+.rsum{white-space:nowrap;display:flex;gap:12px;margin-top:12px;font-size:16px;font-weight:600}.rsum span{white-space:normal;font-size:14.5px;color:var(--dim)}
+.rstep{display:flex;gap:10px;align-items:baseline;padding:7px 2px 7px 10px;border-bottom:1px solid rgba(26,53,80,.45);border-left:3px solid var(--c);font-size:15px;font-weight:600}
+.rstep i{font:400 11px var(--mono);color:var(--c);filter:brightness(1.35);width:50px;flex:none}.rstep span{flex:1}.rstep em{font:400 11px var(--mono);color:var(--dim);white-space:nowrap}
+.rbtn{display:none}.has-routes .rbtn{display:inline-flex;border-color:#ffd166;color:#ffd166}
+.routechip{position:absolute;left:50%;bottom:62px;transform:translateX(-50%);z-index:4;display:none;max-width:calc(100% - 24px);min-height:36px;background:var(--panel);border:1px solid #ffd166;color:var(--text);font:600 14px var(--head);padding:6px 14px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:700px){.routechip{bottom:auto;top:60px}}
+.routechip.on{display:block}.routechip b{color:#ffd166}
 </style>
 </head>
 <body>
@@ -184,7 +204,7 @@ h2.glitch{animation:glitch .42s steps(2,end) 1}
 <div class="boot" id="boot" hidden><pre id="bootlog"></pre><small>CLICK TO SKIP</small></div>
 
 <div class="top">
-  <div class="brand"><b>CITINET</b><span>NYC ZONE MAP v8 · <i id="stamp"></i></span></div>
+  <div class="brand"><b>CITINET</b><span>NYC ZONE MAP v9 · <i id="stamp"></i></span></div>
   <div class="searchbox">
     <input id="q" type="search" placeholder="SEARCH PLACES, STATIONS, ZONES  ( / )" autocomplete="off" aria-label="Search the map">
     <div class="results" id="results"></div>
@@ -199,7 +219,11 @@ h2.glitch{animation:glitch .42s steps(2,end) 1}
 
 <div class="modechip" id="modechip" title="Turn the faction overlay off"></div>
 
+<button class="routechip" id="routechip"></button>
+
 <div class="tools" id="tools">
+  <button class="tool txt" id="b3d" hidden aria-pressed="false" data-tip="3D buildings" aria-label="3D buildings">3D</button>
+  <button class="tool" id="routeBtn" hidden aria-pressed="true" data-tip="Plan a route" aria-label="Plan a route"><svg viewBox="0 0 24 24" style="stroke:#ffd166"><circle cx="6" cy="19" r="2.2"/><circle cx="18" cy="5" r="2.2"/><path d="M8.2 19H15a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h6.8"/></svg></button>
   <button class="tool" data-layer="streets" aria-pressed="true" data-tip="Streets" aria-label="Streets"><svg viewBox="0 0 24 24"><path d="M4 20 10 4M20 20 14 4M12 6v2M12 11v2M12 16v2"/></svg></button>
   <button class="tool" data-layer="subway" aria-pressed="true" data-tip="Subway" aria-label="Subway"><svg viewBox="0 0 24 24"><path d="M7 4h10v11a3 3 0 0 1-3 3h-4a3 3 0 0 1-3-3zM7 10h10M9 21l2-3M15 21l-2-3"/></svg></button>
   <button class="tool" data-layer="ferries" aria-pressed="true" data-tip="Ferries" aria-label="Ferries"><svg viewBox="0 0 24 24"><path d="M3 15h18l-3 4H6zM6 15V9h12v6M10 9V6h4v3M2 21c2 0 2-1 4-1s2 1 4 1 2-1 4-1 2 1 4 1 2-1 4-1"/></svg></button>
@@ -240,7 +264,7 @@ if(!D||!D.places){fatal('RECORD CORRUPTED','data.js could not be read. The last 
 const BEARING=29;
 const CORE_C=[-73.968,40.741], ALL=[[-74.26,40.495],[-73.70,40.915]];
 function coreZoom(){const h=Math.max(300,innerHeight-80);return Math.log2(118600*h/19500);}
-const embedded=(()=>{try{return window.self!==window.top;}catch(e){return true;}})();
+const embedded=!/claude/.test(location.hostname)&&(()=>{try{return window.self!==window.top;}catch(e){return true;}})();
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const $=id=>document.getElementById(id);
 
@@ -355,6 +379,7 @@ map.on('load',async()=>{
   Object.keys(GLYPH).forEach(cat=>[0,1].forEach(k=>[0,1].forEach(n=>jobs.push(loadImg(svgURL(iconSVG(cat,k,n))).then(img=>map.addImage(`i-${cat}-${k}-${n}`,img,{pixelRatio:2}))))));
   D.homes.forEach(h=>jobs.push(loadImg(svgURL(homeSVG(h.color))).then(img=>map.addImage('home-'+h.id,img,{pixelRatio:2}))));
   jobs.push(loadImg(svgURL(`<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 72 64"><path d="${HEX}" fill="none" stroke="#01050b" stroke-width="9" stroke-linejoin="round"/><path d="${HEX}" fill="#061322" stroke="#5ac9e6" stroke-width="3.4" stroke-linejoin="round"/><path d="M36 13 52 22.3 52 41.7 36 51 20 41.7 20 22.3Z" fill="none" stroke="#5ac9e6" stroke-opacity=".35" stroke-width="1.3" stroke-dasharray="3 3"/></svg>`)).then(img=>map.addImage('cl-hex',img,{pixelRatio:2})));
+  distIds.forEach(id=>jobs.push(loadImg(`img/logo-${id}.webp`).then(img=>map.addImage('logo-'+id,img,{pixelRatio:2})).catch(()=>console.warn('CitiNet: no logo for',id))));
   await Promise.all(jobs);
   map.addImage('pat-hatch',patternImg('hatch')); map.addImage('pat-dots',patternImg('dots'));
 
@@ -423,12 +448,28 @@ map.on('load',async()=>{
   L({id:'homes',type:'symbol',source:'homes',layout:{'icon-image':['get','img'],'icon-size':z(9,.34,13,.48,16,.6),'icon-allow-overlap':true,'icon-ignore-placement':true,'text-field':['step',['zoom'],'',10.8,['get','pc']],'text-font':F_HEAD,'text-size':11,'text-offset':[0,1.2],'text-anchor':'top','text-letter-spacing':.2,'text-optional':true},
     paint:{'text-color':'#ffffff','text-halo-color':'#040b16','text-halo-width':1.8}});
 
-  L({id:'dist-label',type:'symbol',source:'dlab',layout:{'text-field':['step',['zoom'],['format',['get','l1'],{},'\n',{},['get','l2'],{'font-scale':.68,'text-font':['literal',F_MONO]}],11.2,['get','l1']],
-     'text-font':F_HEAD,'text-size':z(9,11.5,11,15,13,19),'text-letter-spacing':.12,'text-line-height':1.25,'text-max-width':20,'text-allow-overlap':false,'symbol-sort-key':1},
-     paint:{'text-color':colorMatch,'text-halo-color':'#040b16','text-halo-width':1.8,'text-opacity':z(12.6,1,13.6,0)}});
+  // logos: above the name when close; from far away the crowded ones stand over the water with a line to their zone
+  const FAR=D.logosFar||{};
+  src('dfar',{type:'FeatureCollection',features:dlabFC.features.map(f=>({...f,geometry:{type:'Point',coordinates:FAR[f.properties.id]||f.geometry.coordinates}}))});
+  src('dlead',{type:'FeatureCollection',features:dlabFC.features.filter(f=>FAR[f.properties.id]).map(f=>({...f,geometry:{type:'LineString',coordinates:[FAR[f.properties.id],f.geometry.coordinates]}}))});
+  L({id:'dist-lead',type:'line',source:'dlead',maxzoom:11,paint:{'line-color':colorMatch,'line-width':1.4,'line-opacity':.9}});
+  L({id:'dist-logo-far',type:'symbol',source:'dfar',maxzoom:11,layout:{'icon-image':['concat','logo-',['get','id']],'icon-size':z(9,.34,10.2,.5,11,.6),'icon-allow-overlap':true}});
+  L({id:'dist-label',type:'symbol',source:'dlab',minzoom:11,layout:{'icon-image':['concat','logo-',['get','id']],'icon-size':z(11,.5,13,.7),'icon-anchor':'bottom','icon-allow-overlap':true,'text-field':['get','l1'],
+     'text-font':F_HEAD,'text-size':z(11,14,13,18),'text-letter-spacing':.12,'text-anchor':'top','text-offset':[0,.1],'text-max-width':20,'text-optional':true,'symbol-sort-key':1},
+     paint:{'icon-opacity':z(13,1,13.8,0),'text-color':colorMatch,'text-halo-color':'#040b16','text-halo-width':1.8,'text-opacity':z(13,1,13.8,0)}});
   L({id:'fac-label',type:'symbol',source:'facl',layout:{'text-field':['get','tx'],'text-font':F_HEAD,'text-size':z(9,11,12,14),'text-letter-spacing':.16,'text-allow-overlap':true,'text-offset':[0,1.7]},paint:{'text-color':['get','fc'],'text-halo-color':'#040b16','text-halo-width':2}});
   wireInteractions(); buildKey(); buildFactions(); fromHash(); setupAnim(); applyFx();
+  addExtras();
 });
+
+/* ---------- 3D city and routes: separate files, loaded once the map is up ---------- */
+const CN={map,D,G,places:D.places,esc,BEARING,intercept:null};
+function addExtras(){
+  Object.assign(CN,{select,openDrawer,pad:padFit,drawer,dbody,crumb,reset:()=>{clearSel();setHash('');}});window.__cn=CN;
+  const js=u=>new Promise((ok,no)=>{const e=document.createElement('script');e.src=u;e.onload=ok;e.onerror=no;document.head.appendChild(e);});
+  js('routes.js').then(()=>{window.CITINET_ROUTES(CN);$('routeBtn').hidden=false;document.body.classList.add('has-routes');}).catch(e=>console.warn('CitiNet: routes off',e));
+  Promise.all([js('buildings.js'),js('city3d.js')]).then(()=>window.CITINET_3D(CN)).catch(e=>console.warn('CitiNet: 3D off',e));
+}
 
 /* ---------- interactions ---------- */
 const pop=new maplibregl.Popup({closeButton:false,closeOnClick:false,offset:16,className:'cn',maxWidth:'260px'});
@@ -440,10 +481,13 @@ function wireInteractions(){
   map.on('mousemove',e=>{$('ll').textContent=fmtLL(e.lngLat.lng,e.lngLat.lat);$('coords').querySelector('b').textContent=gridRef(e.lngLat.lng,e.lngLat.lat);});
   map.on('mousemove','tag-fill',e=>{const r=byId(D.rumors,e.features[0].properties.id);if(r)pop.setLngLat(e.lngLat).setHTML(`<div class="hc"><i>STREET TAG · UNVERIFIED</i><b>${esc(r.name)}</b></div>`).addTo(map);});
   map.on('click',e=>{
-    const hits=map.queryRenderedFeatures(e.point,{layers:['pins','cluster','homes','tag-fill','dist-fill'].filter(l=>map.getLayer(l)&&map.getLayoutProperty(l,'visibility')!=='none')});
+    if(CN.intercept&&CN.intercept(e))return;
+    const hits=map.queryRenderedFeatures(e.point,{layers:['dist-logo-far','pins','cluster','homes','lm','tag-fill','dist-fill'].filter(l=>map.getLayer(l)&&map.getLayoutProperty(l,'visibility')!=='none')});
     if(!hits.length){return;}
     const h=hits[0],L=h.layer.id;
     if(L==='cluster'){map.getSource('places').getClusterExpansionZoom(h.properties.cluster_id).then(zm=>map.easeTo({center:h.geometry.coordinates,zoom:Math.min(zm+.3,17)}));return;}
+    if(L==='lm'){const p=byId(D.places,h.properties.id);if(p)return select('place',p.id,true);}
+    if(L==='dist-logo-far')return select('district',h.properties.id,true);
     if(L==='pins')return select('place',h.properties.id,true);
     if(L==='homes')return select('home',h.properties.id,true);
     if(L==='tag-fill')return select('rumor',h.properties.id,true);
@@ -453,12 +497,15 @@ function wireInteractions(){
     const on=b.getAttribute('aria-pressed')!=='true'; b.setAttribute('aria-pressed',on);
     LAYERS[b.dataset.layer].forEach(l=>map.getLayer(l)&&map.setLayoutProperty(l,'visibility',on?'visible':'none'));}));
   $('zin').onclick=()=>map.zoomIn(); $('zout').onclick=()=>map.zoomOut();
-  $('zcore').onclick=()=>map.easeTo({center:CORE_C,zoom:coreZoom(),bearing:BEARING,padding:pad()});
-  $('zall').onclick=()=>map.fitBounds(ALL,{bearing:BEARING,padding:pad()});
+  $('zcore').onclick=()=>map.easeTo({center:CORE_C,zoom:coreZoom(),bearing:BEARING,pitch:CN.is3D&&CN.is3D()?52:0,padding:pad()});
+  $('zall').onclick=()=>map.fitBounds(ALL,{bearing:BEARING,pitch:0,padding:padFit()});
   $('needle').style.transform=`rotate(${-BEARING}deg)`;
   $('fxBtn').onclick=()=>{fxOn=!fxOn;applyFx();};
 }
 function pad(){const open=$('drawer').classList.contains('on');if(open&&innerWidth<=700)return {top:60,bottom:Math.round(innerHeight*.58)+10,left:20,right:20};return {top:70,bottom:30,left:30,right:open?400:30};}
+
+// fitBounds adds its padding to what the last move left behind, so ask only for the difference
+function padFit(){const p=pad(),q=map.getPadding();return {top:p.top-q.top,bottom:p.bottom-q.bottom,left:p.left-q.left,right:p.right-q.right};}
 
 /* ---------- popovers ---------- */
 function togglePop(btn,popEl,force){const on=force!=null?force:!popEl.classList.contains('on');document.querySelectorAll('.pop').forEach(p=>p.classList.remove('on'));
@@ -515,6 +562,7 @@ function deepLink(kind,id){return location.href.split('#')[0]+'#'+(kind==='distr
 function actions(kind,id,distId){const d=D.districts[distId];let h='<div class="actions">';
   if(d&&d.notion)h+=`<a class="btn" href="${esc(d.notion)}" target="_blank" rel="noopener">OPEN IN CITINET ↗</a>`;
   if(kind!=='home')h+=`<button class="btn" data-copy="${esc(deepLink(kind,id))}">COPY LINK</button>`;
+  if(kind==='place'||kind==='home'){const rid=(kind==='home'?'home:':'')+id;h+=`<button class="btn rbtn" data-route="from>${esc(rid)}">ROUTE FROM</button><button class="btn rbtn" data-route="to>${esc(rid)}">ROUTE TO</button>`;}
   return h+'</div><div class="linkout"></div>';}
 let cur=null;
 function renderIndex(){
@@ -533,7 +581,7 @@ function select(kind,id,fly){
     const inD=D.places.filter(p=>p.district===id).sort((a,b)=>b.pri-a.pri||a.name.localeCompare(b.name)), rs=D.rumors.filter(r=>r.district===id);
     const fac=Object.keys(D.factions).filter(f=>D.factions[f][id]).sort((a,b)=>D.factions[b][id]-D.factions[a][id]);
     crumb.innerHTML=`<a data-index="1">INDEX</a> › ${esc(d.name.toUpperCase())}`;
-    h=`<div class="kicker">ZONE RECORD <span class="chip" style="--c:${d.color}">${esc(d.code)}</span></div><h2 style="color:${d.color}">${esc(d.name)}</h2><div class="tagline" style="--c:${d.color}">${esc(d.tag)}</div><div class="ptext">${esc(d.text)}</div>`;
+    h=`<div class="kicker">ZONE RECORD <span class="chip" style="--c:${d.color}">${esc(d.code)}</span></div><img class="dlogo" src="img/logo-${id}-detail.webp" alt="" onerror="this.remove()"><h2 style="color:${d.color}">${esc(d.name)}</h2><div class="tagline" style="--c:${d.color}">${esc(d.tag)}</div><div class="ptext">${esc(d.text)}</div>`;
     if(d.street)h+=`<div class="street-word"><small>OVERHEARD THIS WEEK</small>“${esc(d.street)}”</div>`;
     h+=actions('district',id,id);
     if(fac.length)h+=`<div class="list"><h5>WHO'S HERE · PUBLIC REPUTATION</h5>${fac.map(f=>`<div class="fac">${esc(f)}<span class="${D.factions[f][id]===3?'l3':''}">${LV[D.factions[f][id]]}</span></div>`).join('')}</div>`;
@@ -541,7 +589,7 @@ function select(kind,id,fly){
     if(rs.length)h+=`<div class="list"><h5>STREET TAGS</h5>${rs.map(rowTag).join('')}</div>`;
     const m=['match',['get','id'],id,.3,.05];if(!curFaction)map.setPaintProperty('dist-fill','fill-opacity',m);map.setFilter('sel-zone',['==',['get','id'],id]);
     setHash('district='+id);
-    if(fly){const f=G.districts.features.find(x=>x.properties.id===id);if(f){const b=bbox(f.geometry);openDrawer();map.fitBounds(b,{bearing:BEARING,padding:pad(),maxZoom:14.2});}}
+    if(fly){const f=G.districts.features.find(x=>x.properties.id===id);if(f){const b=bbox(f.geometry);openDrawer();map.fitBounds(b,{bearing:BEARING,padding:padFit(),maxZoom:14.2});}}
   }
   if(kind==='place'){const p=byId(D.places,id);if(!p)return;const d=D.districts[p.district]||{};
     crumb.innerHTML=`<a data-index="1">INDEX</a> › <a data-go-district="${p.district}">${esc((d.name||'').toUpperCase())}</a>${p.area?' › '+esc(p.area.toUpperCase()):''}`;
@@ -562,7 +610,7 @@ function select(kind,id,fly){
   }
   if(kind==='home'){const m=byId(D.homes,id);if(!m)return;
     crumb.innerHTML=`<a data-index="1">INDEX</a> › CREW`;
-    h=`<div class="kicker">SAVED PLACE ${distChip(m.district)}</div><h2 style="color:${m.color}">${esc(m.pc)}’s place</h2><div class="ptext">${esc(m.note)}</div>`;
+    h=`<div class="kicker">SAVED PLACE ${distChip(m.district)}</div><h2 style="color:${m.color}">${esc(m.pc)}’s place</h2><div class="ptext">${esc(m.note)}</div>`+actions('home',id,m.district);
     if(fly){openDrawer();map.easeTo({center:[m.lon,m.lat],zoom:Math.max(map.getZoom(),15),bearing:BEARING,padding:pad()});}
   }
   dbody.innerHTML=h; dbody.scrollTop=0; openDrawer(); glitch();
@@ -629,8 +677,8 @@ function setupAnim(){
   D.ferries.forEach(f=>{const L=prepLine(f.path.map(p=>[p[1],p[0]]));for(let i=0;i<2;i++)boats.push({L,o:L.len*i/2,v:22+Math.random()*6,pingpong:true});});
   map.on('movestart',()=>moving=true); map.on('moveend',()=>moving=false); map.on('render',()=>renders++);
   // performance guard: if the machine can't keep up, switch effects off once (the FX button turns them back on)
-  if(!/[?&]fx=1/.test(location.search))setTimeout(()=>{if(!fxOn)return;const r0=renders;setTimeout(()=>{if(fxOn&&(renders-r0)/2<9){fxOn=false;applyFx();
-    const c=$('modechip');if(!curFaction){c.textContent='EFFECTS PAUSED FOR SPEED · TAP ✺ TO TURN ON';c.style.borderColor='';c.classList.add('on');setTimeout(()=>{if(!curFaction)c.classList.remove('on');},6000);}}},2000);},5000);
+  if(!/[?&]fx=1/.test(location.search))setTimeout(()=>{if(!fxOn)return;const r0=renders;setTimeout(()=>{if(fxOn&&(renders-r0)/2<9){fxOn=false;applyFx();const had3D=CN.is3D&&CN.is3D();if(had3D)CN.set3D(false,true,false);
+    const c=$('modechip');if(!curFaction){c.textContent=had3D?'3D AND EFFECTS PAUSED FOR SPEED · TAP 3D OR ✺ TO TURN ON':'EFFECTS PAUSED FOR SPEED · TAP ✺ TO TURN ON';c.style.borderColor='';c.classList.add('on');setTimeout(()=>{if(!curFaction)c.classList.remove('on');},6000);}}},2000);},5000);
   requestAnimationFrame(tickAnim);
 }
 function tickAnim(now){
