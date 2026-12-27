@@ -4,7 +4,7 @@
 //   ring: ['o', dx, dy, radius, hole, base, top, colour, taper]             hole 0 = a solid disc
 // Colours: s stone, m steel, k black glass, w white light, o gold, n copper, t green copper, r red, h pink, b the zone's own walls, a the zone's light, g plants
 // No words or adverts on buildings: Jouri had them taken off on 26 Dec 2026. Names belong on the map labels
-const M=29;// Manhattan's grid is turned 29 degrees
+const M=-29;// Manhattan's cross streets run 29 degrees down from due east: u = along the street towards the East River, v = up the avenue
 const rot=t=>{const r=t*Math.PI/180;return (u,v)=>[u*Math.cos(r)-v*Math.sin(r),u*Math.sin(r)+v*Math.cos(r)];};
 function kit(t=M){const p=[],R=rot(t);const f={p,
   b(u,v,w,d,lo,hi,k,tx=1,ty=tx,sl=0){const [x,y]=R(u,v);p.push(tx===1&&ty===1&&!sl?[x,y,w,d,t,lo,hi,k]:[x,y,w,d,t,lo,hi,k,tx,ty,sl]);return f;},
@@ -44,7 +44,7 @@ export const MODELS={
   /* stone and steel that old New York */
   'empire-state':()=>kit().b(0,0,128,60,0,28,'s').b(0,0,98,54,28,110,'s').b(0,0,80,50,110,150,'s').b(0,0,66,46,150,318,'s').b(0,0,58,42,318,342,'s').b(0,0,46,36,342,362,'s').b(0,0,48,38,340,343,'a').b(0,0,26,24,362,384,'s',.8).b(0,0,17,17,384,420,'w',.7).c(0,0,7,420,432,'o',0,.4).b(0,0,4,4,432,505,'m',.2).p,
   'grand-central':()=>kit().b(0,0,120,80,0,34,'s').columns(6,84,-42,6,34,'w').b(0,0,126,86,34,40,'t').b(0,0,92,52,40,56,'s').b(0,0,96,56,56,60,'t').c(0,-44,12,38,62,'o').c(0,-46,8,62,66,'w').p,
-  'old-united-nations':()=>kit().b(0,0,96,24,0,215,'m').b(-49,0,4,26,0,219,'s').b(49,0,4,26,0,219,'s').b(0,0,90,20,215,221,'g').b(-10,60,74,42,0,20,'s').b(-10,60,74,42,20,27,'s',1,.6).dome(-10,60,17,26,'t',4).p,
+  'old-united-nations':()=>kit().b(0,0,24,96,0,165,'m').b(0,-49,26,4,0,169,'s').b(0,49,26,4,0,169,'s').b(0,0,20,90,165,171,'g').b(-4,92,44,70,0,20,'s').b(-4,92,44,70,20,27,'s',.6,1).dome(-4,92,16,26,'t',4).p,
   'st-patricks':()=>kit().b(0,0,96,42,0,34,'s').b(0,0,96,42,34,48,'t',1,.35).b(0,0,96,15,34,58,'s').b(0,0,96,15,58,68,'t',1,.03).b(8,0,16,74,0,44,'s').b(8,0,16,74,44,60,'t',.05,1).b(-46,-17,15,15,0,74,'s').b(-46,17,15,15,0,74,'s').b(-46,-17,13,13,74,124,'w',.03).b(-46,17,13,13,74,124,'w',.03).c(-55,0,5,34,36,'o').p,
   'guggenheim':()=>{const f=kit();[[24,0,12],[27,14,25],[30,27,38],[33,40,51]].forEach(([r,a,b])=>f.c(0,0,r,a,b,'w'));[12,25,38].forEach((a,i)=>f.c(0,0,22+i*3,a,a+2,'k'));return f.b(34,20,26,52,0,64,'s').c(0,0,16,51,56,'a').p;},
   'queensboro-bridge':l=>bridge(pin(l),[-73.9634,40.7606],[-73.9475,40.7538],{t:[.15,.38,.55,.8],h:92,w:22,k:'m',arch:true,steps:6}),

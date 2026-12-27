@@ -3,26 +3,30 @@
 window.CITINET_RENDER=function(map,o){
 "use strict";
 const LAT=o[1]*Math.PI/180,MY=111320,MX=MY*Math.cos(LAT),CURVE=Math.tan(LAT)/(2*6378137),CHUNK=1000;
-const STYLE={flat:0,home:1,office:2,mono:3,works:4,stone:5,neon:6,deck:7,block:8,green:9,float:10};
+const STYLE={flat:0,home:1,office:2,mono:3,works:4,stone:5,neon:6,deck:7,block:8,green:9,float:10,rows:11,wall:12,houses:13};
 // lod: 0 = towers and landmarks (always), 1 = ordinary buildings, 2 = details you only see up close, 3 = the smaller parts of ordinary buildings, 4 = parked cars and other small street things
 const FROM=[11.2,11.5,14.1,12.7,14.9],GROUND=13.1,SIZE=40;
 
 /* ---------- a growing list of parts ---------- */
-function list(){let n=0,cap=4096,ab=new ArrayBuffer(cap*SIZE),f=new Float32Array(ab),u=new Uint16Array(ab),s=new Int16Array(ab),b=new Uint8Array(ab);const key=[];
+const keyOf=(x,y)=>(Math.floor(y/CHUNK)+500)*1000+Math.floor(x/CHUNK)+500;
+function list(){let n=0,cap=256,ab=new ArrayBuffer(cap*SIZE),f=new Float32Array(ab),u=new Uint16Array(ab),s=new Int16Array(ab),b=new Uint8Array(ab);
   return {get n(){return n;},add(x,y,w,d,lo,hi,turn,col,style,lit,seed,tx,ty,shear,hole,power){
     if(n===cap){cap*=2;const q=new ArrayBuffer(cap*SIZE);new Uint8Array(q).set(b);ab=q;f=new Float32Array(ab);u=new Uint16Array(ab);s=new Int16Array(ab);b=new Uint8Array(ab);}
     const i=n*SIZE,h=i/2,q=i/4;f[q]=x;f[q+1]=y;u[h+4]=Math.min(65535,w*10);u[h+5]=Math.min(65535,d*10);u[h+6]=Math.max(0,lo*10);u[h+7]=Math.max(0,hi*10);
     s[h+8]=Math.cos(turn)*32767;s[h+9]=Math.sin(turn)*32767;s[h+10]=shear*10;b[i+22]=Math.min(255,Math.round(tx*127));b[i+23]=Math.min(255,Math.round(ty*127));
-    b[i+24]=col[0];b[i+25]=col[1];b[i+26]=col[2];b[i+27]=style;b[i+28]=lit[0];b[i+29]=lit[1];b[i+30]=lit[2];b[i+31]=seed;b[i+32]=hole*255;b[i+33]=power*127;
-    key.push((Math.floor(y/CHUNK)+500)*1000+Math.floor(x/CHUNK)+500);n++;},
+    b[i+24]=col[0];b[i+25]=col[1];b[i+26]=col[2];b[i+27]=style;b[i+28]=lit[0];b[i+29]=lit[1];b[i+30]=lit[2];b[i+31]=seed;b[i+32]=hole*255;b[i+33]=power*127;n++;},
+    whole(){return b.subarray(0,n*SIZE);},
     // put parts of the same square kilometre together, so squares out of view can be skipped
-    pack(){const bag=new Map();for(let i=0;i<n;i++){const l=bag.get(key[i]);l?l.push(i):bag.set(key[i],[i]);}const ord=[...bag.keys()].sort((a,c)=>a-c).flatMap(k=>bag.get(k)),out=new Uint8Array(n*SIZE),ch=[];ord.forEach((j,i)=>{out.set(b.subarray(j*SIZE,j*SIZE+SIZE),i*SIZE);const k=key[j];let c=ch[ch.length-1];if(!c||c.k!==k)ch.push(c={k,from:i,n:0,top:0,x:(k%1000-500)*CHUNK,y:(Math.floor(k/1000)-500)*CHUNK,r:0});c.n++;c.top=Math.max(c.top,u[j*SIZE/2+7]/10);c.r=Math.max(c.r,u[j*SIZE/2+4]/20);});return {data:out,ch};}};}
+    pack(){const key=new Uint32Array(n),ord=new Uint32Array(n),out=new Uint8Array(n*SIZE),ch=[];for(let i=0;i<n;i++){key[i]=keyOf(f[i*SIZE/4],f[i*SIZE/4+1]);ord[i]=i;}ord.sort((a,c)=>key[a]-key[c]||a-c);
+      for(let i=0;i<n;i++){const j=ord[i];out.set(b.subarray(j*SIZE,j*SIZE+SIZE),i*SIZE);const k=key[j];let c=ch[ch.length-1];if(!c||c.k!==k)ch.push(c={k,from:i,n:0,top:0,x:(k%1000-500)*CHUNK,y:(Math.floor(k/1000)-500)*CHUNK,r:0});c.n++;c.top=Math.max(c.top,u[j*SIZE/2+7]/10);c.r=Math.max(c.r,u[j*SIZE/2+4]/20);}return {data:out,ch};}};}
 const fresh=()=>FROM.map(()=>[list(),list(),list()]);let parts=fresh();// [lod][box, small round, big round]
-const glows=[[],[]];// [on the ground, in the air]
-
+let glows=[[],[]];// [on the ground, in the air]
+/* The whole city is kept as plain masses (lod 0, 1 and 3). Everything small is built per square kilometre, only around where you look, and thrown away again:
+   that is what keeps a phone from running out of memory. `take` says which lods are being collected right now */
+let take=[1,1,0,1,0],lights=false;
 /* ---------- the ground: streets, squares and the waterfront, as flat strips from one point to another ----------
    kind: 0 pavement, 1 side street, 2 avenue, 3 crossing, 4 quay, 5 light on the water, 6 square, 7 ball court, 8 parking, 9 garden, 10 yard, 11 the block behind the houses (fades out) */
-const strips=[];const strip=(a,b,w,kind,c,off,seed)=>strips.push({k:(Math.floor((a[1]+b[1])/2/CHUNK)+500)*1000+Math.floor((a[0]+b[0])/2/CHUNK)+500,o:[11,5,4,0,10,9,8,7,6,1,2,3].indexOf(kind),v:[a[0],a[1],b[0],b[1],w,kind,off||0,seed||0,c[0]/255,c[1]/255,c[2]/255,0]});
+let strips=[];const strip=(a,b,w,kind,c,off,seed)=>strips.push({o:[11,5,4,0,10,9,8,7,6,1,2,3].indexOf(kind),v:[a[0],a[1],b[0],b[1],w,kind,off||0,seed||0,c[0]/255,c[1]/255,c[2]/255,0]});
 const RV=`#version 300 es
 precision highp float;layout(location=0) in vec2 a_q;layout(location=2) in vec4 a_ab;layout(location=3) in vec4 a_w;layout(location=4) in vec4 a_c;
 uniform mat4 u_m;uniform float u_curve,u_w0;out vec2 v_p;out vec3 v_c;out float v_len,v_w,v_far,v_off,v_seed;flat out int v_k;
@@ -45,7 +49,7 @@ void main(){float hw=v_w*.5,s=v_p.x+v_off,e=hw-abs(v_p.y),px=max(fwidth(v_p.x),f
   else if(v_k==4){c=vec3(.085,.1,.13);c*=1.-.4*near*line(fract(s/6.)*6.-3.,.12);c+=v_c*.6*line(v_p.y+hw-.7,.3);float g=26.,q=(fract(s/g)-.5)*g;c+=LAMP*(.5*exp(-(q*q+v_p.y*v_p.y)/14.)+.8*exp(-(q*q+v_p.y*v_p.y)/1.6));}
   else if(v_k==5){float g=26.,q=(fract(s/g)-.5)*g,d=-v_p.y;if(d<0.||!body)discard;float f=1.-d/hw;float w=.55+.45*sin(d*1.3-u_time*1.1+ns(vec2(s*.25,d*.3))*7.);c=(LAMP*.42*exp(-q*q/(5.+d*.5))+v_c*.2*ns(vec2(s*.05,3.)))*f*f*mix(.7,w,near);a=0.;}
   else if(v_k==11){// yards, fences and back doors, so the houses stand on something
-    float d=abs(v_p.y)/hw;a=(1.-smoothstep(.45,1.,d))*.9;float lot=floor(s/11.),r=h1(vec2(lot,sign(v_p.y)+v_seed));c=mix(vec3(.05,.062,.088),vec3(.045,.07,.062),step(.72,r))*(.75+.5*r);c+=v_c*.025;
+    float d=abs(v_p.y)/hw;a=(1.-smoothstep(.72,1.,d))*.95;float lot=floor(s/11.),r=h1(vec2(lot,sign(v_p.y)+v_seed));c=mix(vec3(.05,.062,.088),vec3(.045,.07,.062),step(.72,r))*(.75+.5*r);c+=v_c*.025;
     c+=near*vec3(.07,.085,.11)*line(fract(s/11.)*11.-5.5,.14);vec2 q=vec2(fract(s/11.)*11.-5.5,abs(v_p.y)-hw*(.42+.3*r));c+=mix(LAMP,v_c,.35)*step(.72,r)*.3*exp(-dot(q,q)/7.);c*=a;}
   else{vec2 q=v_p-vec2(v_len*.5,0.);float b=min(min(v_p.x,v_len-v_p.x),e);vec3 pave=vec3(.06,.073,.1);
     if(v_k==6){vec2 g=abs(fract(q/6.)-.5)*6.;c=pave*(.8+.35*h1(floor(q/6.)+v_seed));c+=v_c*.42*near*(line(g.x-2.95,.05)+line(g.y-2.95,.05));float r=length(q);c+=v_c*(.75*line(r-min(hw,v_len*.5)*.62,.22)+.4*line(r-min(hw,v_len*.5)*.4,.14));}
@@ -97,11 +101,15 @@ vec3 windows(vec2 f,vec2 c,vec2 s,float p,float rows,float tint){
   float tone=h1(id.yx*1.7+v_seed*3.+9.);vec3 c1=tone<tint?v_lit:tone<tint+(1.-tint)*.62?WARM:COOL;
   return c1*on*a.x*a.y*(.35+.75*h1(id+4.));}
 float line(float x,float w){float d=abs(x),p=fwidth(x);return (1.-smoothstep(w,w+p,d))*min(1.,w/max(p*.5,1e-4));}
+// a street wall is one mass; every house along it gets its own tone
+vec3 lots(float id){float q=h1(vec2(id,v_seed+3.)),t=h1(vec2(id,v_seed+9.));return (.7+.6*q)*mix(vec3(1.12,.98,.88),vec3(.88,1.,1.14),t);}
 void main(){vec3 n=normalize(v_n);bool roof=n.z>.85;float side=dot(n.xy,vec2(-.55,.83));
   vec3 base=v_col*(.86+.42*side+.4*n.z),glow=vec3(0.);float street=exp(-v_z/16.);
   float ed=min(v_uv.x,1.-v_uv.x)*v_size.x,top=(1.-v_uv.y)*v_size.y;
   if(roof){float e=min(ed,(1.-abs(v_uv.y*2.-1.))*.5*v_size.y),p=fwidth(v_f.x)+fwidth(v_f.y);base=v_col*(.72+.16*h1(floor(v_f/9.)+v_seed));
-    if(v_st!=6&&v_st!=0&&v_st!=9){base*=mix(1.,1.5,1.-smoothstep(.6,.6+p,e));}
+    if(v_st!=6&&v_st!=0&&v_st!=9&&v_st<11){base*=mix(1.,1.5,1.-smoothstep(.6,.6+p,e));}
+    if(v_st>=11){float lw=v_st==11?7.5:v_st==12?18.:13.,x=v_f.x+v_size.x*.5,id=floor(x/lw),r=fract(x/lw),near=1.-smoothstep(1.,3.5,fwidth(x));base=v_col*.74*lots(id);base*=1.+near*(.5*line((abs(r-.5)-.5)*lw,.2)-.25*step(.5,h1(floor(v_f/2.6)+id))*step(.7,h1(floor(v_f/vec2(5.2,2.6))+id)));
+      if(v_st==13){base*=v_f.y>0.?1.25:.8;base=mix(base,vec3(.018,.034,.032),smoothstep(.7,.72,r));}}
     if(v_st==6)glow=v_lit*(min(v_size.x,v_size.y)<5.?.85:mix(.1,.95,1.-smoothstep(1.2,1.2+p,e)));if(v_st==9)base*=.7+.6*h1(floor(v_f/3.));
     if(v_st==7){float p2=fwidth(v_f.y),k=1.-smoothstep(1.,4.,p2);base=v_col*.8;glow+=vec3(.55,.6,.7)*.5*k*line(abs(v_f.y)-v_size.y*.17,.14)*step(.45,fract(v_f.x/11.));
       float lane=sign(v_f.y),run=fract((v_f.x*lane-u_time*17.)/74.+h1(vec2(lane,v_seed)));glow+=(lane>0.?vec3(1.,.86,.66):vec3(1.,.2,.12))*.75*exp(-run*9.)*line(abs(v_f.y)-v_size.y*.27,.9);glow+=v_lit*.05;}}
@@ -112,14 +120,19 @@ void main(){vec3 n=normalize(v_n);bool roof=n.z>.85;float side=dot(n.xy,vec2(-.5
   else if(v_st==5){glow=windows(v_f,vec2(3.6,4.2),vec2(.36,.6),.3,.02,.0)*.8;base*=.88+.24*step(.4,fract(v_f.x/3.6));glow+=v_col*WARM*.55*exp(-(v_z-v_lo)/26.);}
   else if(v_st==6){float k=smoothstep(.3,.9,fwidth(v_f.y)/3.);float bars=mix(.55+.45*step(.38,fract(v_f.y/3.)),.83,k);glow=v_lit*(v_size.x>9.&&v_size.y>9.?bars:1.);base=vec3(0.);}
   else if(v_st==8){glow=windows(v_f,vec2(3.2,3.6),vec2(.6,.46),.36,.0,.28);float fl=mod(v_f.y,28.8);base*=.8+.45*step(fl,3.);glow+=v_lit*.75*line(fl-3.,.35);base*=1.-.4*line(mod(v_f.x,19.2)-9.6,.8);}
+  else if(v_st>=11){float lw=v_st==11?7.5:v_st==12?18.:13.,x=v_f.x+v_size.x*.5,id=floor(x/lw),r=fract(x/lw);base*=lots(id);base*=1.-.45*line((abs(r-.5)-.5)*lw,.16);
+    glow=v_st==12?windows(v_f,vec2(3.,3.4),vec2(.5,.52),.3,.0,.2):windows(v_f,vec2(2.5,3.4),vec2(.42,.5),.24,.0,.12);if(v_st==12)base*=1.+.45*(1.-smoothstep(1.,1.3,top))*(1.-smoothstep(.5,2.,fwidth(v_f.y)));
+    if(v_st==13){float gap=smoothstep(.7,.72,r);base=mix(base,vec3(.02,.035,.035),gap);glow*=1.-gap;}}
   else if(v_st==9)base*=.7+.6*h1(floor(v_f/2.5));
   else if(v_st==10)glow=v_col*WARM*.5*(.4+.6*exp(-(v_z-v_lo)/40.));
   // shop fronts: the bottom floor of every ordinary building
-  if(!roof&&v_lo<.5&&v_z<5.&&(v_st==1||v_st==2||v_st==8||v_st==5)){vec2 b=vec2(v_f.x/5.5,v_z/5.);float q=h1(vec2(floor(b.x),v_seed));float k=1.-smoothstep(.3,1.2,fwidth(b.x));vec3 c=q<.3?v_lit:q<.62?WARM:q<.72?COOL:vec3(.0);glow=mix(vec3(.25)*WARM,c*step(.1,fract(b.x))*step(.16,b.y)*step(b.y,.8),k)*.95;}
+  if(!roof&&v_lo<.5&&v_z<5.&&(v_st==1||v_st==2||v_st==8||v_st==5||v_st==12)){vec2 b=vec2(v_f.x/5.5,v_z/5.);float q=h1(vec2(floor(b.x),v_seed));float k=1.-smoothstep(.3,1.2,fwidth(b.x));vec3 c=q<.3?v_lit:q<.62?WARM:q<.72?COOL:vec3(.0);glow=mix(vec3(.25)*WARM,c*step(.1,fract(b.x))*step(.16,b.y)*step(b.y,.8),k)*.95;}
   glow*=v_pow;base+=v_lit*street*.17+vec3(1.,.62,.3)*street*.06;
   // from high up: darker walls and fewer, brighter lights, so towers, streets and names stand out. The zone still tints its roofs
   float low=u_calm*(1.-smoothstep(22.,75.,v_z));
   base=mix(base,base*.55+v_lit*.05+(roof?v_lit*.035:vec3(0.)),u_calm);base=mix(base,vec3(.022,.032,.052)+v_lit*(roof?.075:.05),low*.72);glow*=1.-.6*low;
+  // the taller, the more it catches the zone's light: from high up the skyline shows as a glowing mountain
+  base+=mix(v_lit,vec3(.7,.85,1.),.35)*u_calm*smoothstep(60.,330.,v_z)*(roof?.42:.15+.12*max(side,0.));
   vec3 c=base+glow;float far=smoothstep(1.15,2.9,v_far);c=mix(c,u_haze,far*(.72-.32*clamp(v_z/500.,0.,1.)));
   o=vec4(c,1.);}`;
 const GV=`#version 300 es
@@ -130,7 +143,7 @@ void main(){v_q=a_q;v_c=a_c;float r=a_p.w;vec3 p=vec3(a_p.x,a_p.y*(1.+u_curve*a_
 const GF=`#version 300 es
 precision highp float;in vec2 v_q;in vec4 v_c;uniform float u_time;out vec4 o;
 void main(){float d=1.-min(1.,length(v_q));o=vec4(v_c.rgb*v_c.a*d*d*d,0.);}`;
-let gl,prog,gprog,U,GU,mesh=[],bufs=null,gbuf=[],on=false,vis=true,last=null,selBuf=null,sel=null;
+let gl,prog,gprog,U,GU,mesh=[],bufs=null,gbuf=null,moveBuf=null,movers=null,on=false,vis=true,last=null,selBuf=null,sel=null;
 const mk=(g,vs,fs)=>{const p=g.createProgram();[[g.VERTEX_SHADER,vs],[g.FRAGMENT_SHADER,fs]].forEach(([t,s])=>{const h=g.createShader(t);g.shaderSource(h,s);g.compileShader(h);if(!g.getShaderParameter(h,g.COMPILE_STATUS))throw new Error('3D: '+g.getShaderInfoLog(h));g.attachShader(p,h);});g.linkProgram(p);if(!g.getProgramParameter(p,g.LINK_STATUS))throw new Error('3D: '+g.getProgramInfoLog(p));return p;};
 const uni=(g,p,names)=>Object.fromEntries(names.map(n=>[n,g.getUniformLocation(p,'u_'+n)]));
 const mul=(a,b)=>{const o=new Float64Array(16);for(let c=0;c<4;c++)for(let r=0;r<4;r++){let s=0;for(let k=0;k<4;k++)s+=a[k*4+r]*b[c*4+k];o[c*4+r]=s;}return o;};
@@ -144,19 +157,28 @@ const riseAt=(z,f)=>Math.max(0,Math.min(1,(z-f)/.5));
 function bindPart(buf,m,from){gl.bindVertexArray(m.vao);gl.bindBuffer(gl.ARRAY_BUFFER,buf);const q=from*SIZE,A=(l,n,t,norm,at)=>gl.vertexAttribPointer(l,n,t,norm,SIZE,q+at);
   A(2,2,gl.FLOAT,false,0);A(3,4,gl.UNSIGNED_SHORT,false,8);A(4,2,gl.SHORT,true,16);A(5,1,gl.SHORT,false,20);A(6,2,gl.UNSIGNED_BYTE,true,22);A(7,4,gl.UNSIGNED_BYTE,true,24);A(8,4,gl.UNSIGNED_BYTE,true,28);A(9,2,gl.UNSIGNED_BYTE,true,32);}
 function camera(args){const m=mul(args.defaultProjectionData.mainMatrix,MODEL);const c=map.getCenter(),cx=(c.lng-o[0])*MX,cy=(c.lat-o[1])*MY;return {m,w0:apply(m,cx,cy*(1+CURVE*cy),0)[3]};}
-let rprog,RU,rvao,rbuf=null;
-// painted from the bottom up: all pavements first, then side streets, avenues and crossings, so junctions join by themselves
-function packStrips(){const g=gl;strips.sort((a,b)=>a.o-b.o||a.k-b.k);const d=new Float32Array(strips.length*12),sets=[];strips.forEach((p,i)=>{d.set(p.v,i*12);let S=sets[sets.length-1];if(!S||S.o!==p.o)sets.push(S={o:p.o,ch:[]});let c=S.ch[S.ch.length-1];if(!c||c.k!==p.k)S.ch.push(c={k:p.k,from:i,n:0,top:1,r:250,x:(p.k%1000-500)*CHUNK,y:(Math.floor(p.k/1000)-500)*CHUNK});c.n++;});
-  const b=g.createBuffer();g.bindBuffer(g.ARRAY_BUFFER,b);g.bufferData(g.ARRAY_BUFFER,d,g.STATIC_DRAW);strips.length=0;rbuf={b,sets};}
-const packParts=p=>{if(!p.n)return null;const g=gl,{data,ch}=p.pack(),b=g.createBuffer();g.bindBuffer(g.ARRAY_BUFFER,b);g.bufferData(g.ARRAY_BUFFER,data,g.STATIC_DRAW);return {b,ch};};
-const packGlows=l=>{const g=gl;l.sort((a,b)=>a.k-b.k);const n=l.length,d=new Float32Array(n*8),ch=[];l.forEach((q,i)=>{d.set(q.v,i*8);let c=ch[ch.length-1];if(!c||c.k!==q.k)ch.push(c={k:q.k,from:i,n:0,top:300,r:40,x:(q.k%1000-500)*CHUNK,y:(Math.floor(q.k/1000)-500)*CHUNK});c.n++;});const b=g.createBuffer();g.bindBuffer(g.ARRAY_BUFFER,b);g.bufferData(g.ARRAY_BUFFER,d,g.STATIC_DRAW);l.length=0;return {b,ch};};
+let rprog,RU,rvao;
+const up=(g,data)=>{const b=g.createBuffer();g.bindBuffer(g.ARRAY_BUFFER,b);g.bufferData(g.ARRAY_BUFFER,data,g.STATIC_DRAW);return b;};
+const packParts=p=>{if(!p.n)return null;const {data,ch}=p.pack();return {b:up(gl,data),ch};};
+const glowData=l=>{const d=new Float32Array(l.length*8);l.forEach((q,i)=>d.set(q.v,i*8));return d;};
+const packGlows=l=>{l.sort((a,b)=>a.k-b.k);const ch=[];l.forEach((q,i)=>{let c=ch[ch.length-1];if(!c||c.k!==q.k)ch.push(c={k:q.k,from:i,n:0,top:300,r:40,x:(q.k%1000-500)*CHUNK,y:(Math.floor(q.k/1000)-500)*CHUNK});c.n++;});return {b:up(gl,glowData(l)),ch};};
+/* one square kilometre of detail */
+const squares=new Map();// 'g'+key = the ground, 'd'+key = everything small on it
+function square(id,k,fn){const keep=[parts,strips,glows,take,lights];parts=fresh();strips=[];glows=[[],[]];take=[1,1,1,1,1];lights=true;let q=null;
+  try{fn(mask=>{take=mask;});const box=(top,r)=>[{k,from:0,n:0,top,r,x:(k%1000-500)*CHUNK,y:(Math.floor(k/1000)-500)*CHUNK}];q={id,k,born:performance.now(),box:box(id[0]==='g'?1:260,id[0]==='g'?250:130)[0],bytes:0,parts:parts.map(l=>l.map(p=>{if(!p.n)return null;const w=p.whole();q_bytes+=w.byteLength;return {b:up(gl,w),n:p.n};}))};
+    if(strips.length){strips.sort((a,b)=>a.o-b.o);const d=new Float32Array(strips.length*12);q.sets=[];strips.forEach((p,i)=>{d.set(p.v,i*12);let S=q.sets[q.sets.length-1];if(!S||S.o!==p.o)q.sets.push(S={o:p.o,from:i,n:0});S.n++;});q.s=up(gl,d);q_bytes+=d.byteLength;}
+    q.glow=glows.map(l=>{if(!l.length)return null;const d=glowData(l);q_bytes+=d.byteLength;return {b:up(gl,d),n:l.length};});q.bytes=q_bytes;q_bytes=0;squares.set(id,q);}
+  finally{[parts,strips,glows,take,lights]=keep;}map.triggerRepaint();return q;}
+let q_bytes=0;const FRONTSIDE=0;
+function drop(id){const q=squares.get(id);if(!q)return;squares.delete(id);[...q.parts.flat(),...q.glow].forEach(p=>p&&gl.deleteBuffer(p.b));if(q.s)gl.deleteBuffer(q.s);}
+const age=q=>{const a=Math.min(1,(performance.now()-q.born)/450);if(a<1)map.triggerRepaint();return a;};
 const groundLayer={id:'city-ground',type:'custom',renderingMode:'2d',
   onAdd(m,g){rprog=mk(g,RV,RF);RU=uni(g,rprog,['m','curve','w0','time','haze','a']);const vao=g.createVertexArray();g.bindVertexArray(vao);const q=g.createBuffer();g.bindBuffer(g.ARRAY_BUFFER,q);g.bufferData(g.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),g.STATIC_DRAW);g.enableVertexAttribArray(0);g.vertexAttribPointer(0,2,g.FLOAT,false,0,0);for(const i of [2,3,4]){g.enableVertexAttribArray(i);g.vertexAttribDivisor(i,1);}
     g.bindVertexArray(null);rvao=vao;},
-  render(g,args){const z=map.getZoom(),a=Math.max(0,Math.min(1,(z-GROUND)/.6));if(!vis||a<=0||!rbuf)return;const {m,w0}=camera(args);g.useProgram(rprog);g.uniformMatrix4fv(RU.m,false,new Float32Array(m));g.uniform1f(RU.curve,CURVE);g.uniform1f(RU.w0,w0);g.uniform1f(RU.time,layer.still?0:performance.now()/1000%600);g.uniform3f(RU.haze,.035,.075,.135);g.uniform1f(RU.a,a);
-    g.disable(g.DEPTH_TEST);g.disable(g.CULL_FACE);g.disable(g.STENCIL_TEST);g.depthMask(false);g.enable(g.BLEND);g.blendFunc(g.ONE,g.ONE_MINUS_SRC_ALPHA);g.bindVertexArray(rvao);g.bindBuffer(g.ARRAY_BUFFER,rbuf.b);
-    const seen=new Map(),ok=c=>{let v=seen.get(c.k);if(v===undefined)seen.set(c.k,v=inView(m,c));return v;};
-    rbuf.sets.forEach(S=>{let run=null;const flush=()=>{if(!run)return;for(let i=0;i<3;i++)g.vertexAttribPointer(2+i,4,g.FLOAT,false,48,run.from*48+i*16);g.drawArraysInstanced(g.TRIANGLE_STRIP,0,4,run.n);run=null;};S.ch.forEach(c=>{if(!ok(c))return;if(run&&run.from+run.n===c.from)run.n+=c.n;else{flush();run={from:c.from,n:c.n};}});flush();});
+  render(g,args){const z=map.getZoom(),a=Math.max(0,Math.min(1,(z-GROUND)/.6));if(!vis||a<=0)return;const G=[...squares.values()].filter(q=>q.s);if(!G.length)return;const {m,w0}=camera(args);g.useProgram(rprog);g.uniformMatrix4fv(RU.m,false,new Float32Array(m));g.uniform1f(RU.curve,CURVE);g.uniform1f(RU.w0,w0);g.uniform1f(RU.time,layer.still?0:performance.now()/1000%600);g.uniform3f(RU.haze,.035,.075,.135);
+    g.disable(g.DEPTH_TEST);g.disable(g.CULL_FACE);g.disable(g.STENCIL_TEST);g.depthMask(false);g.enable(g.BLEND);g.blendFunc(g.ONE,g.ONE_MINUS_SRC_ALPHA);g.bindVertexArray(rvao);
+    // painted from the bottom up: all pavements first, then side streets, avenues and crossings, so junctions join by themselves
+    const seen=G.filter(q=>inView(m,q.box)).map(q=>[q,age(q)]);for(let o=0;o<12;o++)for(const [q,f] of seen){const S=q.sets.find(S=>S.o===o);if(!S)continue;g.uniform1f(RU.a,a*f);g.bindBuffer(g.ARRAY_BUFFER,q.s);for(let i=0;i<3;i++)g.vertexAttribPointer(2+i,4,g.FLOAT,false,48,S.from*48+i*16);g.drawArraysInstanced(g.TRIANGLE_STRIP,0,4,S.n);}
     g.bindVertexArray(null);g.depthMask(true);g.enable(g.DEPTH_TEST);}};
 const layer={id:'city',type:'custom',renderingMode:'3d',
   onAdd(m,g){gl=g;prog=mk(g,VS,FS);gprog=mk(g,GV,GF);U=uni(g,prog,['m','rise','stretch','round','curve','w0','time','haze','calm']);GU=uni(g,gprog,['m','curve','rise','ground','px','eye','time']);
@@ -164,34 +186,43 @@ const layer={id:'city',type:'custom',renderingMode:'3d',
       g.enableVertexAttribArray(0);g.vertexAttribPointer(0,4,g.FLOAT,false,32,0);g.enableVertexAttribArray(1);g.vertexAttribPointer(1,4,g.FLOAT,false,32,16);const e=g.createBuffer();g.bindBuffer(g.ELEMENT_ARRAY_BUFFER,e);g.bufferData(g.ELEMENT_ARRAY_BUFFER,new Uint16Array(ix),g.STATIC_DRAW);
       for(let i=2;i<10;i++){g.enableVertexAttribArray(i);g.vertexAttribDivisor(i,1);}return {vao,n:ix.length};});
     const gv=g.createVertexArray();g.bindVertexArray(gv);const qb=g.createBuffer();g.bindBuffer(g.ARRAY_BUFFER,qb);g.bufferData(g.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),g.STATIC_DRAW);g.enableVertexAttribArray(0);g.vertexAttribPointer(0,2,g.FLOAT,false,0,0);for(const i of [2,3]){g.enableVertexAttribArray(i);g.vertexAttribDivisor(i,1);}mesh.glow=gv;
-    bufs=[parts.map(l=>l.map(packParts))];parts=fresh();gbuf=[glows.map(packGlows)];
+    bufs=[parts.map(l=>l.map(packParts))];parts=fresh();gbuf=glows.map(packGlows);glows=[[],[]];moveBuf=g.createBuffer();
     selBuf=g.createBuffer();g.bindVertexArray(null);},
   render(g,args){const z=map.getZoom();if(!vis||z<FROM[0])return;const m=mul(args.defaultProjectionData.mainMatrix,MODEL);last=m;const M32=new Float32Array(m);
     const c=map.getCenter(),cx=(c.lng-o[0])*MX,cy=(c.lat-o[1])*MY,w0=apply(m,cx,cy*(1+CURVE*cy),0)[3],stretch=z<13?1.55-.55*Math.max(0,(z-11.5)/1.5):1,H=map.getContainer(),t=performance.now()/1000%600;
     const ppm=512*2**z*S,eyeP=map.getPitch()*Math.PI/180,eyeB=map.getBearing()*Math.PI/180;
-    const cull=ch=>ch.filter(q=>inView(m,q)),glow=(i,rise)=>{if(z<13.2||layer.lite)return;g.useProgram(gprog);g.uniformMatrix4fv(GU.m,false,M32);g.uniform1f(GU.curve,CURVE);g.uniform1f(GU.rise,rise);g.uniform1f(GU.ground,i?0:1);g.uniform2f(GU.px,2*ppm*w0/H.clientWidth,2*ppm*w0/H.clientHeight);g.uniform3f(GU.eye,-Math.sin(eyeB)*Math.sin(eyeP),-Math.cos(eyeB)*Math.sin(eyeP),Math.cos(eyeP));
-      g.enable(g.BLEND);g.blendFunc(g.ONE,g.ONE);g.depthMask(false);g.bindVertexArray(mesh.glow);gbuf.forEach(set=>{const G=set[i];g.bindBuffer(g.ARRAY_BUFFER,G.b);cull(G.ch).forEach(q=>{g.vertexAttribPointer(2,4,g.FLOAT,false,32,q.from*32);g.vertexAttribPointer(3,4,g.FLOAT,false,32,q.from*32+16);g.drawArraysInstanced(g.TRIANGLE_STRIP,0,4,q.n);});});};
+    const cull=ch=>ch.filter(q=>inView(m,q)),near=[...squares.values()].filter(q=>q.id[0]==='d'&&inView(m,q.box)),glow=(i,rise)=>{if(z<13.2||layer.lite)return;g.useProgram(gprog);g.uniformMatrix4fv(GU.m,false,M32);g.uniform1f(GU.curve,CURVE);g.uniform1f(GU.rise,rise);g.uniform1f(GU.ground,i?0:1);g.uniform2f(GU.px,2*ppm*w0/H.clientWidth,2*ppm*w0/H.clientHeight);g.uniform3f(GU.eye,-Math.sin(eyeB)*Math.sin(eyeP),-Math.cos(eyeB)*Math.sin(eyeP),Math.cos(eyeP));
+      g.enable(g.BLEND);g.blendFunc(g.ONE,g.ONE);g.depthMask(false);g.bindVertexArray(mesh.glow);const draw=(b,from,n)=>{g.bindBuffer(g.ARRAY_BUFFER,b);g.vertexAttribPointer(2,4,g.FLOAT,false,32,from*32);g.vertexAttribPointer(3,4,g.FLOAT,false,32,from*32+16);g.drawArraysInstanced(g.TRIANGLE_STRIP,0,4,n);};cull(gbuf[i].ch).forEach(q=>draw(gbuf[i].b,q.from,q.n));near.forEach(q=>q.glow[i]&&draw(q.glow[i].b,0,q.glow[i].n));};
     g.disable(g.CULL_FACE);g.disable(g.STENCIL_TEST);g.enable(g.DEPTH_TEST);glow(0,1);
-    g.useProgram(prog);g.disable(g.BLEND);g.depthMask(true);g.uniformMatrix4fv(U.m,false,M32);g.uniform1f(U.curve,CURVE);g.uniform1f(U.w0,w0);g.uniform1f(U.stretch,stretch);g.uniform1f(U.time,layer.still?0:t);g.uniform1f(U.calm,Math.max(0,Math.min(1,(14.9-z)/1.7)));g.uniform3f(U.haze,.035,.075,.135);
+    if(movers&&movers.n){// trains and boats: small lights, the same size on the screen at every zoom
+      g.useProgram(gprog);g.uniformMatrix4fv(GU.m,false,M32);g.uniform1f(GU.curve,CURVE);g.uniform1f(GU.rise,1);g.uniform1f(GU.ground,0);g.uniform2f(GU.px,2*ppm*w0/H.clientWidth,2*ppm*w0/H.clientHeight);g.uniform3f(GU.eye,0,0,0);const d=movers.at(1/ppm);
+      g.enable(g.BLEND);g.blendFunc(g.ONE,g.ONE);g.depthMask(false);g.disable(g.DEPTH_TEST);g.bindVertexArray(mesh.glow);g.bindBuffer(g.ARRAY_BUFFER,moveBuf);g.bufferData(g.ARRAY_BUFFER,d,g.STREAM_DRAW);g.vertexAttribPointer(2,4,g.FLOAT,false,32,0);g.vertexAttribPointer(3,4,g.FLOAT,false,32,16);g.drawArraysInstanced(g.TRIANGLE_STRIP,0,4,movers.n);g.enable(g.DEPTH_TEST);}
+    g.useProgram(prog);g.disable(g.BLEND);g.depthMask(true);g.uniformMatrix4fv(U.m,false,M32);g.uniform1f(U.curve,CURVE);g.uniform1f(U.w0,w0);g.uniform1f(U.stretch,stretch);g.uniform1f(U.time,layer.still?0:t);g.uniform1f(U.calm,Math.max(0,Math.min(1,(14.5-z)/1.6)));g.uniform3f(U.haze,.035,.075,.135);
+    const depth=q=>{const y=q.y+CHUNK/2;return apply(m,q.x+CHUNK/2,y*(1+CURVE*y),0)[3]/w0;};g.enable(g.CULL_FACE);g.cullFace(FRONTSIDE?g.FRONT:g.BACK);g.frontFace(g.CCW);
     let drawn=0;for(let l=0;l<FROM.length;l++){const r=riseAt(z,FROM[l]);if(r<=0||(layer.lite&&(l===2||l===4)))continue;g.uniform1f(U.rise,r);bufs.forEach(set=>set[l].forEach((B,k)=>{if(!B)return;g.uniform1f(U.round,k?1:0);
-      // neighbouring squares sit next to each other in memory: draw them in one go
-      let run=null;const flush=()=>{if(run){bindPart(B.b,mesh[k],run.from);g.drawElementsInstanced(g.TRIANGLES,mesh[k].n,g.UNSIGNED_SHORT,0,run.n);drawn+=run.n;}};cull(B.ch).forEach(q=>{if(run&&run.from+run.n===q.from)run.n+=q.n;else{flush();run={from:q.from,n:q.n};}});flush();}));}
-    layer.drawn=drawn;
+      // the closest squares first: whatever stands behind a building then costs no drawing time. Small parts far away are left out
+      B.ch.map(q=>[depth(q),q]).filter(([w,q])=>w<(l===3?2.2:z>13.5?3.4:7)&&inView(m,q)).sort((a,b)=>a[0]-b[0]).forEach(([,q])=>{bindPart(B.b,mesh[k],q.from);g.drawElementsInstanced(g.TRIANGLES,mesh[k].n,g.UNSIGNED_SHORT,0,q.n);drawn+=q.n;});}));
+      near.forEach(q=>{if((l===2||l===4)&&depth(q.box)>1.55)return;const f=age(q);g.uniform1f(U.rise,r*f);q.parts[l].forEach((B,k)=>{if(!B)return;g.uniform1f(U.round,k?1:0);bindPart(B.b,mesh[k],0);g.drawElementsInstanced(g.TRIANGLES,mesh[k].n,g.UNSIGNED_SHORT,0,B.n);drawn+=B.n;});});}
+    g.disable(g.CULL_FACE);layer.drawn=drawn;
     if(sel){g.uniform1f(U.rise,1);g.uniform1f(U.round,0);g.enable(g.BLEND);g.blendFunc(g.ONE,g.ONE_MINUS_SRC_COLOR);g.depthMask(false);bindPart(selBuf,mesh[0],0);g.drawElementsInstanced(g.TRIANGLES,mesh[0].n,g.UNSIGNED_SHORT,0,1);}
     glow(1,riseAt(z,13.2));g.bindVertexArray(null);g.depthMask(true);g.disable(g.BLEND);}};
 
 const hex=c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16));
 return {STYLE,MX,MY,hex,layer,
   // one part. p: {lod,round,x,y,w,d,lo,hi,turn (radians),col,style,lit,seed,tx,ty,shear,hole,power}
-  part(p){const l=parts[p.lod||0],k=p.round?(p.w>26?2:1):0;l[k].add(p.x,p.y,p.w,p.d,p.lo,p.hi,p.turn||0,p.col,STYLE[p.style||'flat'],p.lit||[90,200,230],(p.seed||0)&255,p.tx??1,p.ty??1,p.shear||0,p.hole||0,p.power??1);},
-  glow(air,x,y,z,r,c,a){glows[air].push({k:(Math.floor(y/CHUNK)+500)*1000+Math.floor(x/CHUNK)+500,v:[x,y,z,r,c[0]/255,c[1]/255,c[2]/255,a]});},
+  part(p){if(!take[p.lod||0])return;const l=parts[p.lod||0],k=p.round?(p.w>26?2:1):0;l[k].add(p.x,p.y,p.w,p.d,p.lo,p.hi,p.turn||0,p.col,STYLE[p.style||'flat'],p.lit||[90,200,230],(p.seed||0)&255,p.tx??1,p.ty??1,p.shear||0,p.hole||0,p.power??1);},
+  // small lights belong to the details, unless they are part of a landmark (`always`)
+  glow(air,x,y,z,r,c,a,always){if(lights||always)glows[air].push({k:keyOf(x,y),v:[x,y,z,r,c[0]/255,c[1]/255,c[2]/255,a]});},
   strip,start(before,ground){if(!(map.painter&&map.painter.context.gl instanceof WebGL2RenderingContext))throw new Error('3D needs WebGL 2');map.addLayer(groundLayer,ground);map.addLayer(layer,before);},
-  // everything added after the start (the streets) goes to the graphics card in small steps, so the map keeps moving
-  async more(rest){const P=parts,G=glows.map(l=>l.splice(0)),B=[];parts=fresh();for(const l of P){const L=[];for(const p of l){L.push(packParts(p));if(p.n)await rest();}B.push(L);}packStrips();await rest();const Q=G.map(packGlows);bufs.push(B);gbuf.push(Q);map.triggerRepaint();},
+  more(){bufs.push(parts.map(l=>l.map(packParts)));parts=fresh();map.triggerRepaint();},
+  square,drop,squares,keyOf,CHUNK,
+  // which square kilometres are on screen, the closest to the middle first
+  around(reach){if(!last)return [];const c=map.getCenter(),cx=(c.lng-o[0])*MX,cy=(c.lat-o[1])*MY,out=[],n=Math.ceil(reach/CHUNK),i0=Math.floor(cx/CHUNK),j0=Math.floor(cy/CHUNK);for(let j=-n;j<=n;j++)for(let i=-n;i<=n;i++){const x=(i0+i)*CHUNK,y=(j0+j)*CHUNK,d=Math.hypot(x+CHUNK/2-cx,y+CHUNK/2-cy);if(d>reach)continue;const k=(j0+j+500)*1000+i0+i+500;if(inView(last,{x,y,r:0,top:30}))out.push([d,k]);}return out.sort((a,b)=>a[0]-b[0]).map(q=>q[1]);},
+  set movers(v){movers=v;},
   show(v){vis=v;map.triggerRepaint();},
   // the ray under a point on the screen, in metres: which boxes does it hit first?
   ray(pt){if(!last)return null;const H=map.getContainer(),q=invert(last),nx=pt.x/H.clientWidth*2-1,ny=1-pt.y/H.clientHeight*2,un=z=>{const p=apply(q,nx,ny,z);return [p[0]/p[3],p[1]/p[3],p[2]/p[3]];};const a=un(-1),b=un(1);return {a,d:[b[0]-a[0],b[1]-a[1],b[2]-a[2]]};},
   hit(r,x,y,w,d,turn,lo,hi){y=y*(1+CURVE*y);const c=Math.cos(turn),s=Math.sin(turn),ox=r.a[0]-x,oy=r.a[1]-y,O=[ox*c+oy*s,-ox*s+oy*c,r.a[2]],V=[r.d[0]*c+r.d[1]*s,-r.d[0]*s+r.d[1]*c,r.d[2]],A=[-w/2,-d/2,lo],B=[w/2,d/2,hi];let t0=0,t1=1;
     for(let i=0;i<3;i++){if(Math.abs(V[i])<1e-9){if(O[i]<A[i]||O[i]>B[i])return null;continue;}let p=(A[i]-O[i])/V[i],q=(B[i]-O[i])/V[i];if(p>q)[p,q]=[q,p];t0=Math.max(t0,p);t1=Math.min(t1,q);if(t0>t1)return null;}return t0;},
-  select(b,c){if(b){const p=list();p.add(b.x,b.y,b.w+4,b.d+4,0,b.h+3,b.turn,[0,0,0],STYLE.neon,c,0,1,1,0,0,.34);gl.bindBuffer(gl.ARRAY_BUFFER,selBuf);gl.bufferData(gl.ARRAY_BUFFER,p.pack().data,gl.DYNAMIC_DRAW);}sel=b||null;map.triggerRepaint();}};
+  select(b,c){if(b){const p=list();p.add(b.x,b.y,b.w+4,b.d+4,0,b.h+3,b.turn,[0,0,0],STYLE.neon,c,0,1,1,0,0,.34);gl.bindBuffer(gl.ARRAY_BUFFER,selBuf);gl.bufferData(gl.ARRAY_BUFFER,p.whole(),gl.DYNAMIC_DRAW);}sel=b||null;map.triggerRepaint();}};
 };

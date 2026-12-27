@@ -1,5 +1,6 @@
-// Builds buildings.js: an invented 2076 skyline that follows the real streets.
-// Nothing here is a real building. Each district has its own recipe below; change the numbers and run
+// Builds buildings.js: New York in 2077, block by block.
+// It finds the real city blocks between the streets, decides what kind of block each one is (from its zone, the skyline
+// and its neighbours) and then builds the whole block as one plan. No building here is a real one. Change the numbers and run
 //   node tools/build-buildings.mjs
 import fs from 'node:fs';
 import vm from 'node:vm';
@@ -11,19 +12,10 @@ const ctx={window:{}};vm.createContext(ctx);
 for(const f of ['streets.js','geo.js','data.js'])vm.runInContext(fs.readFileSync(path.join(ROOT,f),'utf8'),ctx);
 const {CITINET_STREETS:ST,CITINET_GEO:G,CITINET:D}=ctx.window;
 
-// infill: share of smaller buildings, with their own width, depth and height
-// count: how many · w/d: footprint in metres · h: usual height · tall: chance of a tower, and its height · gap: free space around it
-const RECIPE={
-  crownspine:{count:3000,w:[45,85],d:[40,62],h:[55,170],tall:[.1,280,520],gap:5},
-  ledger:    {count:900, w:[38,72],d:[36,58],h:[60,170],tall:[.12,250,420],gap:4},
-  neonward:  {count:2600,w:[22,48],d:[20,36],h:[18,62], tall:[.05,110,210],gap:3},
-  velvet:    {count:2400,w:[24,46],d:[22,36],h:[16,40], tall:[.035,90,170],gap:4},
-  northwall: {count:3600,w:[34,78],d:[22,34],h:[18,42], tall:[.03,80,130],gap:8},
-  scrapwick: {count:3400,w:[40,92],d:[32,64],h:[8,24],  tall:[.02,60,120],gap:8},
-  harborline:{count:1700,w:[44,105],d:[28,48],h:[9,24], tall:[.02,60,110],gap:8},
-  grid:      {count:20000,w:[52,112],d:[28,46],h:[45,125],tall:[.035,170,260],gap:10,infill:[.62,[24,60],[18,30],[9,26]]},
-  verge:     {count:1800,w:[18,44],d:[16,30],h:[6,18],  tall:[.01,40,70],gap:14}
-};
+/* the skyline: where the city rises. [lon, lat, height 0 to 1, reach in metres]. Between Midtown and the Ledger it dips, as it always did */
+const PEAKS=[[-73.978,40.7575,1,950],[-73.9685,40.7565,.72,620],[-73.9835,40.7655,.8,560],[-74.0015,40.7535,.72,420],[-73.987,40.7475,.5,520],[-74.0105,40.7073,1,430],[-74.0065,40.7125,.7,330],[-73.985,40.6925,.55,480],[-73.943,40.7475,.62,520],[-73.9615,40.7205,.3,420],
+  [-73.9225,40.8265,.4,650],[-73.8995,40.862,.34,600],[-73.8301,40.7596,.6,520],[-73.801,40.7022,.55,560],[-73.8913,40.7466,.42,480],[-73.9476,40.6323,.42,520],[-73.9315,40.6689,.4,620],[-73.9102,40.665,.45,650],[-73.952,40.651,.3,420],[-73.845,40.72,.36,520],[-74.0735,40.6435,.5,480],[-73.979,40.576,.3,500],[-73.962,40.777,.36,900],[-73.978,40.781,.36,900],[-73.984,40.729,.22,500]];
+const ZONES=['crownspine','ledger','neonward','velvet','northwall','scrapwick','harborline','grid','verge'];
 let seed=2076;const rnd=()=>{seed=(seed+0x6D2B79F5)|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};
 const pick=([a,b])=>a+(b-a)*rnd();
 const LON0=-73.968,LAT0=40.741,MY=111320,MX=MY*Math.cos(LAT0*Math.PI/180);
@@ -41,19 +33,20 @@ function fillPoly(rings,fn){const es=[];rings.forEach(r=>{for(let i=0;i<r.length
     for(let i=0;i+1<xs.length;i+=2){const s=Math.max(0,Math.ceil((xs[i]-X0)/R-.5)),t=Math.min(W-1,Math.floor((xs[i+1]-X0)/R-.5));for(let x=s;x<=t;x++)fn(y*W+x);}}}
 const polys=g=>(g.type==='MultiPolygon'?g.coordinates:[g.coordinates]).map(p=>p.map(r=>r.map(xy)));
 G.land.features.forEach(f=>polys(f.geometry).forEach(p=>fillPoly(p,i=>free[i]=1)));
-const ids=Object.keys(RECIPE);
+const ids=ZONES;
 G.districts.features.forEach(f=>{const z=ids.indexOf(f.properties.id)+1;polys(f.geometry).forEach(p=>fillPoly(p,i=>zone[i]=z));});
 G.parks.features.forEach(f=>polys(f.geometry).forEach(p=>fillPoly(p,i=>free[i]=0)));
-const open0=free.slice();// land without parks, before the streets are cut out: megabuildings may stand over a street
-function disc(x,y,r){const n=Math.ceil(r/R),cx=Math.floor((x-X0)/R),cy=Math.floor((y-Y0)/R);for(let j=-n;j<=n;j++)for(let i=-n;i<=n;i++)if((i*i+j*j)*R*R<=r*r&&cx+i>=0&&cx+i<W&&cy+j>=0&&cy+j<H)free[(cy+j)*W+cx+i]=0;}
+const land=free.slice();const open0=free.slice();// land without parks, before the streets are cut out: megabuildings may stand over a street
+const ang=new Int16Array(W*H).fill(-1);// which way the nearest street runs, in tenths of a degree, folded to 0 to 90
+function disc(x,y,r,t=-1){const n=Math.ceil(r/R),cx=Math.floor((x-X0)/R),cy=Math.floor((y-Y0)/R);for(let j=-n;j<=n;j++)for(let i=-n;i<=n;i++)if((i*i+j*j)*R*R<=r*r&&cx+i>=0&&cx+i<W&&cy+j>=0&&cy+j<H){const k=(cy+j)*W+cx+i;free[k]=0;if(t>=0)ang[k]=t;}}
 const HALF={minor:6,major:11,exwy:17,bridge:14};const segs=[];
-ST.features.forEach(f=>parts(f.geometry).forEach(c=>{const p=c.map(xy);for(let i=1;i<p.length;i++){const a=p[i-1],b=p[i],l=Math.hypot(b[0]-a[0],b[1]-a[1]);if(l<1)continue;const h=HALF[f.properties.k];
-  for(let s=0;s<=l;s+=R)disc(a[0]+(b[0]-a[0])*s/l,a[1]+(b[1]-a[1])*s/l,h);
+ST.features.forEach(f=>parts(f.geometry).forEach(c=>{const p=c.map(xy);for(let i=1;i<p.length;i++){const a=p[i-1],b=p[i],l=Math.hypot(b[0]-a[0],b[1]-a[1]);if(l<1)continue;const h=HALF[f.properties.k],t=Math.round(((Math.atan2(b[1]-a[1],b[0]-a[0])*180/Math.PI)%90+90)%90*10)%900;
+  for(let s=0;s<=l;s+=R)disc(a[0]+(b[0]-a[0])*s/l,a[1]+(b[1]-a[1])*s/l,h,t);
   if(l>=34&&(f.properties.k==='minor'||f.properties.k==='major')&&!/PATH|GREENWAY|TRAIL|FOOTBRIDGE/.test(f.properties.n))segs.push([a,b,l,h]);}}));
 
 /* landmarks: one hand-made building per listed place. [dx,dy,width,depth,turn,base,top,colour] in metres.
    colour: b body, a district accent, w white light, k black, c the place's own type colour */
-const M=29;// Manhattan's street grid is turned 29 degrees
+const M=-29;// Manhattan's cross streets run 29 degrees down from due east, so u = along the street towards the East River, v = up the avenue
 const tiers=(w,d,h,n,t=M)=>{const o=[];for(let i=0;i<n;i++){const s=1-i*.62/n,b=h*(1-(1-i/n)**1.25),e=h*(1-(1-(i+1)/n)**1.25);o.push([0,0,w*s,d*s,t,b,e-3,'b'],[0,0,w*s+3,d*s+3,t,e-3,e,'a']);}return o;};
 const LM={
   'club-dawn':[...tiers(62,62,330,5),[0,0,16,16,M,330,400,'w'],[0,0,5,5,M,400,470,'a']],
@@ -81,17 +74,30 @@ const LM={
   'madame-sefs':[[0,0,34,30,M,0,30,'b'],[0,0,37,33,M,30,34,'a']],
   'sues-garage':[[0,0,54,34,20,0,14,'b'],[0,0,57,37,20,14,17,'a']]
 };
+// the numbers above are along and across the street, so turn them with the building
+for(const [id,m] of Object.entries(LM))if(id!=='redline-wharf')m.forEach(b=>{if(b[0]!=='o'&&(b[0]||b[1])){const t=b[4]*Math.PI/180;[b[0],b[1]]=[b[0]*Math.cos(t)-b[1]*Math.sin(t),b[0]*Math.sin(t)+b[1]*Math.cos(t)];}});
 const H0={corp:220,clinic:30,club:36,bar:24,food:14,civic:36,media:60,workshop:16,ripperdoc:16,residential:26,industrial:20,sanctuary:16};
 const landmarks={};
-D.places.forEach(p=>{const s=LM[p.id]||[[0,0,34,28,p.lon<-73.93&&p.lat>40.7?M:0,0,H0[p.type]||18,'b'],[0,0,37,31,p.lon<-73.93&&p.lat>40.7?M:0,H0[p.type]||18,(H0[p.type]||18)+4,'c']];
-  landmarks[p.id]=s.map(b=>b.map(v=>typeof v==='number'?Math.round(v*10)/10:v));const [x,y]=xy([p.lon,p.lat]);disc(x,y,Math.max(...s.map(b=>Math.hypot(b[0],b[1])+Math.max(b[2],b[3])*.55))+4);});
-/* the landmarks in data.js: their models are in landmark-models.mjs */
 const r1=v=>typeof v!=='number'?v:Math.abs(v)<3?Math.round(v*100)/100:Math.round(v*10)/10;
-const ALONE={'governors-island':760,'statue-of-liberty':260,'embers-rikers':620,'kennedy-skyport':900,'laguardia':420,'unisphere':260,'fresh-kills':500,'yankee-stadium':170,'washington-arch':90};// metres kept free of ordinary buildings around it
-(D.landmarks||[]).forEach(l=>{const m=MODELS[l.id]?MODELS[l.id](l):[[0,0,50,40,M,0,120,'b'],[0,0,53,43,M,116,121,'a']];if(!MODELS[l.id])console.warn('no model yet for',l.id,'(it gets a plain tower)');
-  landmarks[l.id]=m.map(b=>b.map(r1));const [x,y]=xy([l.lon,l.lat]);if(ALONE[l.id])disc(x,y,ALONE[l.id]);
-  // keep the ground under it free of other buildings; long shapes such as bridges are cleared piece by piece
-  m.forEach(b=>{if(b[0]==='o')disc(x+b[1],y+b[2],Math.min(b[3],110)+4);else{const n=Math.max(1,Math.ceil(b[2]/30)),c=Math.cos(b[4]*Math.PI/180),q=Math.sin(b[4]*Math.PI/180);for(let i=0;i<n;i++){const u=(-.5+(i+.5)/n)*b[2];disc(x+b[0]+u*c,y+b[1]+u*q,Math.max(b[2]/n,b[3])*.6+3);}}});});
+/* the block grid at a spot: the direction of the closest street, 0 to 90 degrees */
+const cell=(x,y)=>Math.floor((y-Y0)/R)*W+Math.floor((x-X0)/R);
+const gridAt=(x,y)=>{const n=new Map();for(let r=0;r<=60;r+=10)for(let a=0;a<16;a++){const t=ang[cell(x+Math.cos(a*Math.PI/8)*r,y+Math.sin(a*Math.PI/8)*r)];if(t>=0){const k=Math.round(t/20)%45,o=n.get(k)||[0,0];o[0]+=1/(1+r/20);o[1]=t/10;n.set(k,o);}}let best=[0,null];n.forEach(o=>{if(o[0]>best[0])best=o;});return best[1];};
+/* set a model down properly: turned with the streets around it, and moved off the street into its own block */
+const FREE=/bridge|verrazzano|statue|governors|embers|skyport|laguardia|fresh-kills|the-third|unisphere|wonder|navy-yard|wall-line|overgrid|redline|blackwater|breakers|vessel|washington-arch|flatiron/,shift=[];
+const OLD=new Set((D.landmarks||[]).filter(l=>l.built==='old').map(l=>l.id));// real landmarks stay where they really are
+function settle(id,m,x,y){if(FREE.test(id))return [m,x,y];
+  const main=m.reduce((a,b)=>b[0]!=='o'&&(!a||b[2]*b[3]>a[2]*a[3])?b:a,null),t0=main?main[4]:0,g=gridAt(x,y);let dt=g===null?0:((g-t0)%90+90)%90;if(dt>45)dt-=90;
+  const c=Math.cos(dt*Math.PI/180),s=Math.sin(dt*Math.PI/180),q=k=>m.map(b=>{const o=b.slice(),i=b[0]==='o'?1:0;[o[i],o[i+1]]=[(b[i]*c-b[i+1]*s)*k,(b[i]*s+b[i+1]*c)*k];if(i)o[3]*=k,o[4]*=k;else{o[2]*=k;o[3]*=k;o[4]+=dt;}return o;});
+  const cost=(p,X,Y)=>{let bad=0,n=0;for(const b of p){const o=b[0]==='o',lo=o?b[5]:b[5];if(lo>14)continue;const [dx,dy,w,d,t]=o?[b[1],b[2],b[3]*1.7,b[3]*1.7,0]:b,C=Math.cos(t*Math.PI/180),S=Math.sin(t*Math.PI/180);for(let u=-w/2;u<=w/2+.1;u+=Math.max(4,w/9))for(let v=-d/2;v<=d/2+.1;v+=Math.max(4,d/9)){n++;const i=cell(X+dx+u*C-v*S,Y+dy+u*S+v*C);if(!free[i])bad+=land[i]?1:3;}}return n?bad/n:0;};
+  let best=null;const before=cost(q(1),x,y);for(const k of [1,.88,.76]){const p=q(k);for(let r=0;r<=(OLD.has(id)?24:72);r+=6)for(let a=0;a<(r?16:1);a++){const X=x+Math.cos(a*Math.PI/8)*r,Y=y+Math.sin(a*Math.PI/8)*r,e=cost(p,X,Y)+r*.0022+(1-k)*.55;if(!best||e<best.e)best={e,p,X,Y,k,r};}}
+  shift.push([id,Math.round(dt),Math.round(best.r),best.k,before.toFixed(2),cost(best.p,best.X,best.Y).toFixed(2)]);return [best.p,best.X,best.Y];}
+const claim=(m,x,y)=>m.forEach(b=>{// keep the ground under it free of other buildings; long shapes such as bridges are cleared piece by piece
+  if(b[0]==='o')disc(x+b[1],y+b[2],Math.min(b[3],110)+4);else{const n=Math.max(1,Math.ceil(b[2]/12)),k=Math.max(1,Math.ceil(b[3]/12)),c=Math.cos(b[4]*Math.PI/180),q=Math.sin(b[4]*Math.PI/180);for(let i=0;i<n;i++)for(let j=0;j<k;j++){const u=(-.5+(i+.5)/n)*b[2],v=(-.5+(j+.5)/k)*b[3];disc(x+b[0]+u*c-v*q,y+b[1]+u*q+v*c,Math.max(b[2]/n,b[3]/k)*.6+4);}}});
+const spots=[],moved=[],ALONE={'governors-island':760,'statue-of-liberty':260,'embers-rikers':620,'kennedy-skyport':900,'laguardia':420,'unisphere':260,'fresh-kills':500,'yankee-stadium':170,'washington-arch':90};// metres kept free of ordinary buildings around it
+const place=(p,m)=>{const [x0,y0]=xy([p.lon,p.lat]),[q,x,y]=settle(p.id,m,x0,y0);landmarks[p.id]=q.map(b=>{const o=b.slice(),i=b[0]==='o'?1:0;const far=Math.hypot(x-x0,y-y0)>5;if(!far){o[i]+=x-x0;o[i+1]+=y-y0;}return o.map(r1);});spots.push([x,y,p.built?170:85]);if(Math.hypot(x-x0,y-y0)>5)moved.push([p.id,LON0+x/MX,LAT0+y/MY]);claim(q,x,y);if(ALONE[p.id])disc(x,y,ALONE[p.id]);};
+// the landmarks in data.js have their models in landmark-models.mjs. They choose their spot first, the listed places after them
+(D.landmarks||[]).forEach(l=>{if(!MODELS[l.id])console.warn('no model yet for',l.id,'(it gets a plain tower)');place(l,MODELS[l.id]?MODELS[l.id](l):[[0,0,50,40,M,0,120,'b'],[0,0,53,43,M,116,121,'a']]);});
+D.places.forEach(p=>place(p,LM[p.id]||[[0,0,34,28,M,0,H0[p.type]||18,'b'],[0,0,35.5,29.5,M,H0[p.type]||18,(H0[p.type]||18)+1.6,'c']]));
 /* megabuildings: big shapes you can navigate by. None of them is a listed place. n: how many · kind: the shape (drawn in city3d.js) · h: height · apart: metres between them */
 const MEGA={
   crownspine:{n:4, kind:'twin', h:[430,640],apart:620},
@@ -104,13 +110,13 @@ const MEGA={
   grid:      {n:9, kind:'block',h:[280,430],apart:1900}
 };
 const mega=[];
-{const spots=[...D.places,...(D.landmarks||[])].map(p=>xy([p.lon,p.lat])),hoods=D.neighborhoods.map(n=>xy([n.lon,n.lat]));
+{const hoods=D.neighborhoods.map(n=>xy([n.lon,n.lat]));
  const dry=(x,y,r,z)=>{for(let a=0;a<16;a++)for(const k of [0,.5,1]){const i=Math.floor((y+Math.sin(a*Math.PI/8)*r*k-Y0)/R)*W+Math.floor((x+Math.cos(a*Math.PI/8)*r*k-X0)/R);if(!open0[i]||ids[zone[i]-1]!==z)return false;}return true;};
  for(const [z,m] of Object.entries(MEGA)){const zi=ids.indexOf(z)+1;let x1=W,x2=0,y1=H,y2=0;for(let y=0;y<H;y+=8)for(let x=0;x<W;x+=8)if(zone[y*W+x]===zi){x1=Math.min(x1,x);x2=Math.max(x2,x);y1=Math.min(y1,y);y2=Math.max(y2,y);}
   const mine=[];for(let t=0;t<60000&&mine.length<m.n;t++){const x=X0+(x1+(x2-x1)*rnd())*R,y=Y0+(y1+(y2-y1)*rnd())*R;
    if(!dry(x,y,80,z)||spots.some(s=>Math.hypot(s[0]-x,s[1]-y)<210)||mine.some(s=>Math.hypot(s[0]-x,s[1]-y)<m.apart))continue;
    if(z==='grid'&&!hoods.some(h=>Math.hypot(h[0]-x,h[1]-y)<2600))continue;
-   mine.push([x,y]);const lon=LON0+x/MX;mega.push([m.kind,z,Math.round(x),Math.round(y),lon<-73.93?29:Math.round(rnd()*8)*10,Math.round(pick(m.h))]);disc(x,y,78);}}}
+   mine.push([x,y]);mega.push([m.kind,z,Math.round(x),Math.round(y),Math.round(gridAt(x,y)??0),Math.round(pick(m.h))]);disc(x,y,78);}}}
 // structures that run through the city: the flood wall and the dead expressway
 const runs=[];
 {const wall=D.places.find(p=>p.id==='wall-line');const [wx,wy]=xy([wall.lon,wall.lat]);
@@ -119,53 +125,125 @@ const runs=[];
  const shore=[];polys(G.land.features[0].geometry).forEach(p=>p.forEach(r=>{for(let i=1;i<r.length;i++){const a=r[i-1],b=r[i];const m=[(a[0]+b[0])/2,(a[1]+b[1])/2];const near=[[0,0],[40,0],[-40,0],[0,40],[0,-40]].some(([dx,dy])=>ids[zone[Math.floor((m[1]+dy-Y0)/R)*W+Math.floor((m[0]+dx-X0)/R)]-1]==='northwall');if(near&&Math.hypot(m[0]-wx,m[1]-wy)<3600&&m[0]>-400)shore.push([...a,...b].map(Math.round));}}));
  runs.push({id:'wall-line',d:'northwall',w:12,base:0,top:26,c:'a',s:shore});}
 
-/* fill the blocks */
-const hot=D.neighborhoods.map(n=>xy([n.lon,n.lat]));
-for(let i=segs.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[segs[i],segs[j]]=[segs[j],segs[i]];}
-const n=Object.fromEntries(ids.map(i=>[i,0])),out=[];
-const test=(cx,cy,w,d,c,s,fn)=>{for(let u=-w/2;u<=w/2+.1;u+=Math.min(R,w/2))for(let v=-d/2;v<=d/2+.1;v+=Math.min(R,d/2)){const x=cx+u*c-v*s,y=cy+u*s+v*c,ix=Math.floor((x-X0)/R),iy=Math.floor((y-Y0)/R);if(ix<0||iy<0||ix>=W||iy>=H||!fn(iy*W+ix))return false;}return true;};
-for(let pass=0;pass<4;pass++)for(const [a,b,l,half] of segs){
-  const ang=Math.atan2(b[1]-a[1],b[0]-a[0]),c=Math.cos(ang),s=Math.sin(ang);
-  for(const side of [1,-1]){let u=6+rnd()*20;while(u<l-14){
-    const px=a[0]+c*u-s*side*(half+16),py=a[1]+s*u+c*side*(half+16);const ix=Math.floor((px-X0)/R),iy=Math.floor((py-Y0)/R);const z=ids[zone[iy*W+ix]-1];
-    if(!z||n[z]>=RECIPE[z].count){u+=60;continue;}
-    const q=RECIPE[z],small=q.infill&&rnd()<q.infill[0];let w=pick(small?q.infill[1]:q.w)*(1-pass*.14),d=pick(small?q.infill[2]:q.d)*(1-pass*.14);
-    if(['grid','verge','northwall'].includes(z)&&pass<2){const m=Math.min(...hot.map(h=>Math.hypot(h[0]-px,h[1]-py)));if(rnd()>(z==='grid'?(m<1500?1:m<3000?.7:.4):m<1500?.9:m<3000?.4:.17)){u+=w+q.gap;continue;}}
-    const off=half+3+d/2,cx=a[0]+c*(u+w/2)-s*side*off,cy=a[1]+s*(u+w/2)+c*side*off;
-    if(test(cx,cy,w,d,c,s,i=>free[i]&&ids[zone[i]-1]===z)){test(cx,cy,w+q.gap,d+q.gap,c,s,i=>{free[i]=0;return true;});
-      const tall=!small&&rnd()<q.tall[0],H=small?q.infill[3]:q.h,h=tall?q.tall[1]+(q.tall[2]-q.tall[1])*rnd()**1.6:H[0]+(H[1]-H[0])*rnd()**1.4;
-      n[z]++;out.push([Math.round(cx),Math.round(cy),Math.round(w),Math.round(d),Math.round(ang*180/Math.PI+(side<0?540:360))%360,Math.round(h),ids.indexOf(z)]);u+=w+q.gap;}
-    else u+=11;}}}
-/* rows of low houses and workshops: they close the gaps along the streets. Depth up to 14 m means "row" to ground3d.js */
-const lots=[],closeBy=(x,y,m)=>Math.min(...hot.map(h=>Math.hypot(h[0]-x,h[1]-y)))<m;
-const near2=(x,y)=>Math.min(...hot.map(h=>Math.hypot(h[0]-x,h[1]-y))),byHot=segs.map(q=>[near2((q[0][0]+q[1][0])/2,(q[0][1]+q[1][1])/2),q]).sort((a,b)=>a[0]-b[0]).map(q=>q[1]);
+/* ---------- the city plan ---------- */
 // land just outside a zone's drawn border still belongs to it here
-{let edge=[];for(let i=0;i<zone.length;i++)if(zone[i])edge.push(i);for(let k=0;k<140&&edge.length;k++){const next=[];for(const i of edge)for(const j of [i-1,i+1,i-W,i+W])if(j>=0&&j<zone.length&&!zone[j]&&open0[j]){zone[j]=zone[i];next.push(j);}edge=next;}}
-{const ROWS={northwall:3000,grid:6400,scrapwick:900,harborline:1300,neonward:350,verge:200,velvet:160},n={};
-for(const len of [105,60,30])for(const [a,b,l,half] of byHot){const ang=Math.atan2(b[1]-a[1],b[0]-a[0]),c=Math.cos(ang),s=Math.sin(ang);for(const side of [1,-1])for(let u=7;u<l-len*.8-6;){
-  const w=Math.min(len*(.85+.3*rnd()),l-u-6),d=11+rnd()*3,off=half+3.6+d/2,cx=a[0]+c*(u+w/2)-s*side*off,cy=a[1]+s*(u+w/2)+c*side*off,ix=Math.floor((cx-X0)/R),iy=Math.floor((cy-Y0)/R),z=ids[zone[iy*W+ix]-1];
-  if(!ROWS[z]||(n[z]||0)>=ROWS[z]||rnd()<.12){u+=40;continue;}
-  if(test(cx,cy,w,d,c,s,i=>free[i]&&ids[zone[i]-1]===z)){test(cx,cy,w+2,d+6,c,s,i=>{free[i]=0;return true;});n[z]=(n[z]||0)+1;lots.push([Math.round(cx),Math.round(cy),Math.round(w),Math.min(14,Math.round(d)),Math.round(ang*180/Math.PI+(side<0?540:360))%360,ids.indexOf(z)]);u+=w+5;}else u+=12;}}
-console.log('rows',JSON.stringify(n));}
-/* open lots: pieces of free ground along the streets, for squares, courts, markets and gardens (ground3d.js decides which) */
-const LOTS={crownspine:420,ledger:160,neonward:420,velvet:420,northwall:900,scrapwick:800,harborline:500,grid:4200,verge:350},got={};
-for(const pass of [0,1,2])for(const [a,b,l,half] of byHot){const ang=Math.atan2(b[1]-a[1],b[0]-a[0]),c=Math.cos(ang),s=Math.sin(ang);for(const side of [1,-1])for(let u=8;u<l-18;){
-  const w=[44,32,20][pass]*(.85+.3*rnd()),d=[28,22,15][pass]*(.85+.3*rnd()),off=half+3.4+d/2,cx=a[0]+c*(u+w/2)-s*side*off,cy=a[1]+s*(u+w/2)+c*side*off,ix=Math.floor((cx-X0)/R),iy=Math.floor((cy-Y0)/R),z=ids[zone[iy*W+ix]-1];
-  if(!z||(got[z]||0)>=LOTS[z]*[.35,.7,1][pass]||rnd()<.35){u+=30;continue;}
-  if(z==='grid'&&!closeBy(cx,cy,2600)){u+=60;continue;}
-  if(u+w<l-6&&test(cx,cy,w,d,c,s,i=>free[i]&&ids[zone[i]-1]===z)){test(cx,cy,w+4,d+4,c,s,i=>{free[i]=0;return true;});got[z]=(got[z]||0)+1;lots.push([Math.round(cx),Math.round(cy),Math.round(w),Math.round(d),Math.round(ang*180/Math.PI+(side<0?540:360))%360,ids.indexOf(z)]);u+=w+8;}else u+=14;}}
-/* big empty fields away from any street: rail yards, tanks, solar parks. Depth over 50 m means "field" */
-{const F={scrapwick:420,harborline:300,grid:700,northwall:120,verge:160},n={};for(let y=Y0+80;y<Y0+H*R-80;y+=70)for(let x=X0+80;x<X0+W*R-80;x+=70){const i=Math.floor((y-Y0)/R)*W+Math.floor((x-X0)/R),z=ids[zone[i]-1];if(!F[z]||(n[z]||0)>=F[z]||(z==='grid'&&!closeBy(x,y,6500)))continue;
-  if(test(x,y,58,58,1,0,k=>free[k]&&ids[zone[k]-1]===z)){test(x,y,60,60,1,0,k=>{free[k]=0;return true;});n[z]=(n[z]||0)+1;lots.push([Math.round(x),Math.round(y),58,58,0,ids.indexOf(z)]);}}console.log('fields',JSON.stringify(n));}
-/* skybridges between neighbouring towers: [zone, x, y, length, turn, height] */
-const BRIDGE={crownspine:[230,46],ledger:[210,14],neonward:[105,26]};const bridges=[];
-for(const [z,[min,max]] of Object.entries(BRIDGE)){const T=out.filter(b=>ids[b[6]]===z&&b[5]>=min),used=new Set();let k=0;
- for(const a of T){if(k>=max)break;if(used.has(a))continue;const b=T.find(b=>{const l=Math.hypot(a[0]-b[0],a[1]-b[1]);return b!==a&&!used.has(b)&&l>65&&l<170;});if(!b)continue;used.add(a);used.add(b);k++;
-  bridges.push([z,Math.round((a[0]+b[0])/2),Math.round((a[1]+b[1])/2),Math.round(Math.hypot(a[0]-b[0],a[1]-b[1])),Math.round(Math.atan2(b[1]-a[1],b[0]-a[0])*180/Math.PI),Math.round(Math.min(a[5],b[5])*(.3+.1*(k%3)))]);}}
-out.sort((a,b)=>Math.floor(a[1]/800)-Math.floor(b[1]/800)||a[0]-b[0]);
-let px=0,py=0;const flat=[];out.forEach(b=>{flat.push(b[0]-px,b[1]-py,...b.slice(2));px=b[0];py=b[1];});
+{let edge=[];for(let i=0;i<zone.length;i++)if(zone[i])edge.push(i);for(let k=0;k<140&&edge.length;k++){const next=[];for(const i of edge)for(const j of [i-1,i+1,i-W,i+W])if(j>=0&&j<zone.length&&!zone[j]&&land[j]){zone[j]=zone[i];next.push(j);}edge=next;}}
+const TOP=PEAKS.map(([lon,lat,h,r])=>[...xy([lon,lat]),h,r]);
+const rise=(x,y)=>{let k=0;for(const [a,b,h,r] of TOP){const d=((x-a)**2+(y-b)**2)/(r*r);if(d<6)k=Math.max(k,h*Math.exp(-d*.8))+.25*Math.min(k,h*Math.exp(-d*.8));}return Math.min(1,k);};
+const hash=(a,b)=>{let t=Math.imul(a*374761393+b*668265263|0,1274126177);t^=t>>>15;return(t>>>0)/4294967296;};
+// slow, smooth chance: neighbouring blocks get the same answer, so parts of a zone have a character of their own
+const drift=(x,y,s,q=0)=>{const X=x/s,Y=y/s,i=Math.floor(X),j=Math.floor(Y),f=X-i,g=Y-j,u=f*f*(3-2*f),v=g*g*(3-2*g);return (hash(i+q*97,j)*(1-u)+hash(i+1+q*97,j)*u)*(1-v)+(hash(i+q*97,j+1)*(1-u)+hash(i+1+q*97,j+1)*u)*v;};
+/* kinds of mass; city3d.js draws each of them */
+const KINDS=['rows','wall','houses','stone','podium','steps','split','crown','mono','drum','frame','plug','stilts','arcology','slab','shed','works','containers','office','terrace','carpet'],KI=Object.fromEntries(KINDS.map((k,i)=>[k,i]));
+const arcs=[],apart=(x,y,m)=>!arcs.some(q=>Math.hypot(q[0]-x,q[1]-y)<m)&&arcs.push([x,y]);// cities in one building: rare, and never close together
+const out=[],lots=[],pods=[],n=Object.fromEntries(ids.map(i=>[i,0]));let group=0;
+const known=[...D.neighborhoods,...D.places,...(D.landmarks||[]).filter(l=>!/verrazzano|fresh|laguardia|skyport/.test(l.id))].map(n=>xy([n.lon,n.lat]));
+const lab=new Int32Array(W*H),stack=new Int32Array(W*H);
+const fl=h=>Math.max(1,Math.round(h/3.4))*3.4;// whole floors
+const between=(a,b)=>a+(b-a)*rnd();
+
+function block(cells,id,z){
+  /* the block's own grid: the direction of the streets around it */
+  const votes=new Float64Array(45);for(const i of cells)for(const j of [i-1,i+1,i-W,i+W]){const t=ang[j];if(!free[j]&&t>=0)votes[Math.round(t/20)%45]++;}
+  let bi=0,bv=-1;for(let i=0;i<45;i++){const v=votes[i]+.7*(votes[(i+1)%45]+votes[(i+44)%45]);if(v>bv){bv=v;bi=i;}}
+  let sum=0,cnt=0;for(const i of cells)for(const j of [i-1,i+1,i-W,i+W]){let t=ang[j];if(free[j]||t<0)continue;t/=10;let d=t-bi*2;if(d>45)d-=90;if(d<-45)d+=90;if(Math.abs(d)<3.1){sum+=d;cnt++;}}
+  let a=cnt?bi*2+sum/cnt:0;const at=i=>[X0+(i%W+.5)*R,Y0+(Math.floor(i/W)+.5)*R];
+  const span=t=>{const c=Math.cos(t*Math.PI/180),s=Math.sin(t*Math.PI/180),U=[],V=[];for(let q=0,st=Math.max(1,cells.length>>9);q<cells.length;q+=st){const [x,y]=at(cells[q]);U.push(x*c+y*s);V.push(-x*s+y*c);}U.sort((p,q)=>p-q);V.sort((p,q)=>p-q);const e=Math.floor(U.length*.012);return [U[e]-R/2,U[U.length-1-e]+R/2,V[e]-R/2,V[V.length-1-e]+R/2];};
+  let e=span(a);if(e[1]-e[0]<e[3]-e[2]){a+=90;e=span(a);}
+  const rad=a*Math.PI/180,c=Math.cos(rad),s=Math.sin(rad),um=(e[0]+e[1])/2,vm=(e[2]+e[3])/2,L=e[1]-e[0],D=e[3]-e[2],to=(u,v)=>[(um+u)*c-(vm+v)*s,(um+u)*s+(vm+v)*c];
+  const inside=(u,v)=>{const [x,y]=to(u,v),i=cell(x,y);return lab[i]===id;};
+  // does it fit? A piece that sticks out over a street is cut back; if too little is left it is not built
+  const fit=(u,v,w,d,minW,minD)=>{let u0=u-w/2,u1=u+w/2,v0=v-d/2,v1=v+d/2;const col=(q)=>{let k=0,m=0;for(let t=v0+2;t<=v1-1.9;t+=Math.max(3,(v1-v0-4)/5)){m++;if(inside(q,t))k++;}return m?k/m:0;},row=(q)=>{let k=0,m=0;for(let t=u0+2;t<=u1-1.9;t+=Math.max(3,(u1-u0-4)/14)){m++;if(inside(t,q))k++;}return m?k/m:0;};
+    for(let k=0;k<60;k++){if(u1-u0<minW||v1-v0<minD)return null;const l=col(u0+2),r=col(u1-2),b=row(v0+2),t=row(v1-2),m=Math.min(l,r,b,t);if(m>=.84)break;if(m===b)v0+=3;else if(m===t)v1-=3;else if(m===l)u0+=4;else u1-=4;}
+    let k=0,m=0;for(let p=u0+3;p<=u1-2.9;p+=Math.max(4,(u1-u0-6)/9))for(let q=v0+3;q<=v1-2.9;q+=Math.max(4,(v1-v0-6)/5)){m++;if(inside(p,q))k++;}return m&&k/m>.86?[(u0+u1)/2,(v0+v1)/2,u1-u0,v1-v0]:null;};
+  const [cx,cy]=to(0,0),f=rise(cx,cy),g=(group=(group+1)%61),reg=cells.length*R*R/(L*D);
+  const put=(kind,u,v,w,d,h,o={})=>{const q=o.raw?[u,v,w,d]:fit(u,v,w,d,o.minW||10,o.minD||8);if(!q)return null;const [x,y]=to(q[0],q[1]);
+    // nothing may tower over a landmark or a listed place: close by, buildings stay low
+    if(h>38)for(const [a,b,m] of spots){const e=Math.hypot(a-x,b-y);if(e<m)h=Math.min(h,34+e*(m>100?.34:.6));}if(o.lo&&h<o.lo+30)return null;
+    out.push([Math.round(x),Math.round(y),Math.round(q[2]*2)/2,Math.round(q[3]*2)/2,Math.round((a+(o.flip?180:0)+(o.turn||0)+720)%360*10)/10,Math.round(h),ids.indexOf(z),KI[kind],g,Math.round(o.lo||0)]);n[z]++;return q;};
+  const lot=(u,v,w,d)=>{const q=fit(u,v,w,d,14,12);if(!q)return;const [x,y]=to(q[0],q[1]);lots.push([Math.round(x),Math.round(y),Math.round(q[2]),Math.round(Math.max(15,q[3])),Math.round((a+360)%360),ids.indexOf(z)]);};
+
+  /* both long sides built up as one wall, with a yard behind; the ends facing the avenue may stand taller */
+  const walls=(kind,h,dep,o={})=>{const u0=o.u0??-L/2,u1=o.u1??L/2,l=u1-u0,m=(u0+u1)/2;let ends=0;
+    if(o.end&&l>95){ends=Math.min(30,l*.16);for(const e of [-1,1])put(o.endKind||kind,m+e*(l/2-ends/2),0,ends,D,fl(o.end*between(.88,1.12)),{minD:12,flip:e>0});}
+    const w=l-2*ends-(ends?1.2:0),two=D>dep*2+7;
+    for(const side of two?[-1,1]:[0]){const seg=o.seg||Math.max(46,w/Math.max(1,Math.round(w/between(60,95)))),k=Math.max(1,Math.round(w/seg));for(let i=0;i<k;i++)put(kind,m-w/2+(i+.5)*w/k,side*(D/2-dep/2),w/k-(o.gap||.4),two?dep:Math.min(D,dep*1.6),fl(h*between(1-(o.wild||.14),1+(o.wild||.14))),{flip:side>0,minD:7});}};
+  const tower=(kind,u,v,w,d,h,o={})=>put(kind,u,v,w,d,h,{minW:20,minD:18,...o});
+  const pickOf=l=>l[Math.floor(rnd()*l.length)];
+  const cut=(l,want)=>{const k=Math.max(1,Math.round(l/want));return [...Array(k)].map((_,i)=>[-l/2+(i+.5)*l/k,l/k]);};
+  const yard=(want=2)=>{for(const [u,w] of cut(L,46).slice(0,want))lot(u,0,w-6,Math.min(26,D-8));};
+
+  if(L<18||D<9)return;
+  // far from anything on the map: one low mass per block, so the city runs on to its edge without costing much
+  const home=Math.min(...known.map(q=>Math.hypot(q[0]-cx,q[1]-cy)));
+  if(home>(z==='grid'?2300:z==='northwall'?2100:1500)&&f<.2&&['grid','northwall','verge'].includes(z)){if(z==='verge'&&drift(cx,cy,1700,12)<.45)return;put('carpet',0,0,L,D,z==='verge'?6:8+5*drift(cx,cy,900,13));return;}
+  if(D<20){// a thin strip between two streets
+    if(z==='crownspine'||z==='ledger'){if(D>14)put(f>.4?'office':'stone',0,0,Math.min(L,70),D,fl(30+f*60*rnd()));}else if(rnd()<.75)put(['scrapwick','harborline'].includes(z)?'shed':z==='verge'?'houses':'rows',0,0,L,D,['scrapwick','harborline','verge'].includes(z)?7:fl(12));return;}
+
+  if(z==='crownspine'||z==='ledger'){const led=z==='ledger',fam=drift(cx,cy,520,1),T=fam<.3?['mono','steps']:fam<.5?['crown','mono']:fam<.72?['split','frame']:['drum','steps'],corn=led?34+46*f:24+34*f;
+    if(L>125&&D>50&&f>.3&&rnd()<.16&&reg>.8&&apart(cx,cy,led?700:1050)){put('arcology',0,0,Math.min(L,230),D,Math.round(110+190*f));return;}
+    if(f<.24&&!led){walls(rnd()<.6?'rows':'wall',fl(16+30*f),15,{end:32+90*f,endKind:'wall',wild:.08});return;}
+    if(f<.5){walls(led?'stone':'wall',corn,led?22:19,{end:corn*(1.5+rnd()*.9),endKind:rnd()<.45?'office':led?'stone':'wall',wild:.12});
+      if(D>44&&rnd()<.3+f*.5&&L>100)tower(pickOf(T),between(-.16,.16)*L,0,34,Math.min(34,D-10),110+210*f*between(.7,1.1));return;}
+    // the core: parcels side by side, towers on shared bases, old stone in between
+    const P=cut(L,L>170?82:74),pod=fl(led?26:22+10*drift(cx,cy,300,2));let last='';
+    P.forEach(([u,w],i)=>{const end=i===0||i===P.length-1,r=rnd();
+      if(r<.2&&P.length>1&&last!=='stone'){last='stone';put('stone',u,0,w-1,D,fl(60+80*f*between(.6,1.1)));return;}
+      if(r<.27&&P.length>2&&!end){last='';lot(u,0,w-8,D-8);return;}
+      last='pod';const q=put('podium',u,0,w-1.2,D,pod,{minD:24,minW:26});if(!q)return;const [px,py]=to(q[0],q[1]);pods.push([px,py,z,pod,a]);
+      const h=(led?120:110)+(led?230:330)*f**1.35*between(.62,1.08)*(end?1:.86);tower(pickOf(T),q[0],q[1],Math.min(48,q[2]*.66),Math.min(44,q[3]*.76),h);});return;}
+
+  if(z==='neonward'){const c=drift(cx,cy,420,3),h=17+16*drift(cx,cy,600,4)+26*f;
+    if(L>90&&D>40&&rnd()<.12&&apart(cx,cy,900)){put('arcology',0,0,Math.min(L,150),D,fl(70+60*rnd()));return;}
+    walls('wall',h,D>60?20:Math.max(13,D*.36),{end:rnd()<.5?h*1.5:0,wild:.16,seg:42});
+    const r=rnd();if(D>34&&L>60&&r<.17+.2*c)tower('stilts',between(-.2,.2)*L,0,between(38,58),Math.min(34,D-6),between(75,130)+60*f,{lo:h+9});else if(D>40&&r<.26+.2*c)tower('plug',between(-.24,.24)*L,0,30,Math.min(28,D-12),between(80,150)+90*f);else if(r>.62&&D>46)yard(2);return;}
+
+  if(z==='velvet'){const h=14+6*drift(cx,cy,500,5);if(f>.42){const [k,t]=[cut(L,88),fl(24)];k.forEach(([u,w])=>{if(rnd()<.45)put('stone',u,0,w-1,D,fl(40+50*f));else{put('podium',u,0,w-1.2,D,t,{minD:24});tower(pickOf(['split','steps','crown','drum']),u,0,Math.min(40,w*.55),Math.min(36,D*.66),90+170*f*between(.6,1.1));}});return;}
+    if(L>90&&D>40&&rnd()<.05){put('terrace',0,0,Math.min(L,120),D,fl(52));return;}
+    walls('rows',h,14,{end:h*1.7,endKind:'wall',wild:.07});if(D>44&&rnd()<.35)yard(2);if(rnd()<.07&&D>40)tower(pickOf(['steps','crown']),between(-.2,.2)*L,0,30,Math.min(30,D-12),between(70,120));return;}
+
+  if(z==='northwall'){const c=drift(cx,cy,1500,6),near=1-Math.min(1,Math.hypot(cx-xy([-73.915,40.825])[0],cy-xy([-73.915,40.825])[1])/7000);
+    if(f>.22&&D>34&&rnd()<.5){walls('wall',26+20*f,17,{end:70+60*f,endKind:'slab',wild:.1});return;}
+    if(c>.62&&D>50&&L>80&&near>.2){cut(L,46).forEach(([u,w])=>put('slab',u,0,15,D-10,fl(48+22*drift(cx,cy,900,7)),{turn:0}));yard(1);return;}
+    if(near>.42||c>.5){walls('wall',19+5*c,16,{end:rnd()<.3?28:0,wild:.09});if(rnd()<.2)yard(1);}else walls(c>.3?'rows':'houses',c>.3?10:7.5,c>.3?12:11,{seg:400,wild:.05});return;}
+
+  if(z==='scrapwick'||z==='harborline'){const har=z==='harborline',c=drift(cx,cy,900,8);
+    if(f>.34){walls('wall',28+20*f,18,{end:120*f+40,endKind:'office'});if(D>44)tower(pickOf(har?['frame','drum']:['frame','split']),0,0,32,Math.min(32,D-10),70+190*f*between(.7,1.1));return;}
+    if(!har&&c<.36||har&&c<.24){walls('rows',11,13,{seg:120,wild:.08});return;}
+    for(const [u,w] of cut(L,between(52,82))){const r=rnd();if(D>72){for(const s of [-1,1])put(r<.62?'shed':r<.76?'containers':r<.88?'works':'shed',u,s*D/4,w-5,D/2-4,between(9,17),{flip:s>0});}else put(r<(har?.42:.6)?'shed':r<.82?'containers':r<.9?'works':'shed',u,0,w-5,D-3,between(9,18));}return;}
+
+  if(z==='grid'){const c=drift(cx,cy,2300,9),e=drift(cx,cy,1100,10);
+    if(f>.5&&D>34){cut(L,84).forEach(([u,w])=>{put('podium',u,0,w-1.2,D,17,{minD:20});tower(pickOf(['slab','frame','split','slab']),u,0,Math.min(44,w*.6),Math.min(30,D*.6),80+170*f*between(.7,1.1));});return;}
+    if(e>.74&&D>46&&L>90){// an estate: the same tall slabs in step, block after block
+      const h=fl(62+70*drift(cx,cy,1400,11));cut(L,62).forEach(([u])=>put('slab',u,0,16,D-8,h));put('podium',0,0,L*.86,9,9,{minD:6});yard(1);return;}
+    if(f>.2){walls('wall',18+26*f,17,{end:34+70*f,endKind:'slab',wild:.1});return;}
+    if(c>.5)walls('rows',c>.62?13:10.5,13,{seg:400,wild:.05,end:c>.62&&rnd()<.35?22:0,endKind:'wall'});else walls('houses',7.5,11.5,{seg:400,wild:.05});return;}
+
+  /* the Verge */
+  {const wet=drift(cx,cy,1700,12);if(f>.3&&D>34){walls('wall',18,16,{end:50,endKind:'slab'});return;}if(wet<.38&&rnd()<.55){if(rnd()<.3)lot(0,0,40,24);return;}walls('houses',7,11,{seg:400,wild:.05});}
+}
+/* find the blocks. Very big pieces of land have no streets drawn, so they get inner lanes of their own */
+{const lanes=(cells)=>{// cut a big piece into parts of about 190 by 95 metres, along the grid next to it
+   const v=new Float64Array(45);for(const i of cells)for(const j of [i-1,i+1,i-W,i+W])if(!free[j]&&ang[j]>=0)v[Math.round(ang[j]/20)%45]++;let b=0;v.forEach((q,i)=>{if(q>v[b])b=i;});const c=Math.cos(b*2*Math.PI/180),s=Math.sin(b*2*Math.PI/180);
+   for(const i of cells){const x=(i%W+.5)*R,y=(Math.floor(i/W)+.5)*R,u=x*c+y*s,w=-x*s+y*c;if(((u%200)+200)%200<11||((w%100)+100)%100<11){free[i]=0;ang[i]=b*20;}}};
+ const flood=(i,id)=>{let p=0;const c=[];stack[p++]=i;lab[i]=id;while(p){const j=stack[--p];c.push(j);for(const k of [j-1,j+1,j-W,j+W])if(free[k]&&!lab[k]){lab[k]=id;stack[p++]=k;}}return c;};
+ let id=0;const big=[];for(let i=W+1;i<W*H-W-1;i++){if(!free[i]||lab[i])continue;const c=flood(i,++id);if(c.length*R*R>42000)big.push(c);}
+ big.forEach(c=>{lanes(c);c.forEach(i=>lab[i]=0);});
+ id=0;lab.fill(0);const F={scrapwick:420,harborline:260,grid:420,northwall:90,verge:160},had={};
+ for(let i=W+1;i<W*H-W-1;i++){if(!free[i]||lab[i])continue;const c=flood(i,++id),A=c.length*R*R;if(A<420)continue;const v={};for(let q=0;q<c.length;q+=5)v[zone[c[q]]]=(v[zone[c[q]]]||0)+1;const zi=+Object.entries(v).sort((a,b)=>b[1]-a[1])[0][0];if(!zi)continue;const z=ids[zi-1];
+  block(c,id,z);}}
+console.log('blocks built:',JSON.stringify(n));
+/* the upper level: bridges that tie neighbouring bases together over the side streets */
+const bridges=[];{const used=new Set();for(const [i,p] of pods.entries())for(let j=i+1;j<pods.length;j++){const q=pods[j],dx=q[0]-p[0],dy=q[1]-p[1],l=Math.hypot(dx,dy);if(l<58||l>105||q[2]!==p[2])continue;const t=p[4]*Math.PI/180,u=dx*Math.cos(t)+dy*Math.sin(t);if(Math.abs(u)>12||used.has(i+'x')&&used.has(j+'x'))continue;used.add(i+'x');used.add(j+'x');bridges.push([p[2],Math.round((p[0]+q[0])/2),Math.round((p[1]+q[1])/2),Math.round(l-30),Math.round(Math.atan2(dy,dx)*180/Math.PI),Math.round(Math.min(p[3],q[3])-9)]);}}
+// written small: every number as text, 5 bits at a time (the same way as streets.js); city3d.js reads it back
+const num=v=>{let q=v<0?-v*2-1:v*2,s='';while(q>=32){s+=String.fromCharCode(48+(32|(q&31)));q=Math.floor(q/32);}return s+String.fromCharCode(48+q);};
+out.sort((a,b)=>Math.floor(a[1]/600)-Math.floor(b[1]/600)||a[0]-b[0]);
+let px=0,py=0,text='';out.forEach(b=>{text+=num(b[0]-px)+num(b[1]-py)+num(b[2]*2)+num(b[3]*2)+num(Math.round(b[4]*10))+b.slice(5).map(num).join('');px=b[0];py=b[1];});
+{const a=(D.landmarks||[]).find(l=>l.id==='washington-arch');if(a){const [x,y]=xy([a.lon,a.lat]),c=Math.cos(M*Math.PI/180),s=Math.sin(M*Math.PI/180);for(const [u,v] of [[-62,-30],[62,-30],[-62,8],[62,8],[0,-52]])lots.push([Math.round(x+u*c-v*s),Math.round(y+u*s+v*c),56,34,331,ids.indexOf('velvet')]);}}
 lots.sort((a,b)=>Math.floor(a[1]/800)-Math.floor(b[1]/800)||a[0]-b[0]);px=py=0;const flatLots=[];lots.forEach(b=>{flatLots.push(b[0]-px,b[1]-py,...b.slice(2));px=b[0];py=b[1];});
-const js='/* Invented 2076 buildings. Built by tools/build-buildings.mjs; do not edit. */\nwindow.CITINET_BUILDINGS='+JSON.stringify({o:[LON0,LAT0],zones:ids,b:flat,lots:flatLots,landmarks,runs,mega,bridges})+';\n';
+const js='/* Invented 2077 buildings. Built by tools/build-buildings.mjs; do not edit. */\nwindow.CITINET_BUILDINGS='+JSON.stringify({o:[LON0,LAT0],zones:ids,kinds:KINDS,n:out.length,b:text,lots:flatLots,landmarks,runs,mega,bridges})+';\n';
 fs.writeFileSync(path.join(ROOT,'buildings.js'),js);
-console.log('mega',Object.keys(MEGA).map(z=>z+':'+mega.filter(m=>m[1]===z).length).join(),'bridges',bridges.length,'lots',lots.length,JSON.stringify(got));
-console.log(n,'total',out.length,'runs',runs.map(r=>r.id+':'+r.s.length).join(),(js.length/1e6).toFixed(2)+' MB');
+console.log('turned and moved (degrees, metres, size, on the street before and after):\n'+shift.map(q=>q.join(' ')).join('\n'));
+const by={};out.forEach(b=>{const k=KINDS[b[7]];by[k]=(by[k]||0)+1;});console.log(JSON.stringify(by),'bridges',bridges.length,'lots',lots.length,'mega',mega.length,'total',out.length,(js.length/1e6).toFixed(2)+' MB');
+// the pins follow their buildings: write the settled spots back into data.js
+{let d=fs.readFileSync(path.join(ROOT,'data.js'),'utf8');for(const [id,lon,lat] of moved){const i=d.indexOf('"id":"'+id+'"');if(i<0){console.warn('not in data.js:',id);continue;}const e=d.indexOf('\n',i);let l=d.slice(i,e<0?undefined:e);l=l.replace(/"lat":\s*-?[\d.]+/,'"lat":'+lat.toFixed(5)).replace(/"lon":\s*-?[\d.]+/,'"lon":'+lon.toFixed(5));d=d.slice(0,i)+l+(e<0?'':d.slice(e));}fs.writeFileSync(path.join(ROOT,'data.js'),d);console.log('pins moved:',moved.length);}

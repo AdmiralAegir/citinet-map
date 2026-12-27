@@ -432,8 +432,15 @@ const patFC={type:'FeatureCollection',features:G.districts.features.filter(f=>(D
 
 /* ---------- map ---------- */
 let map;
+/* safety net: a phone that runs out of memory closes the page without a word. The page leaves a note while it is on screen; if the note
+   is still there at the next start, the map crashed, and it comes back lighter (1: fewer details, 2: no 3D). After a day it tries in full again */
+const store={get(k){try{return +localStorage.getItem(k)||0;}catch(_){return 0;}},set(k,v){try{v?localStorage.setItem(k,v):localStorage.removeItem(k);}catch(_){}}};
+const crashed=()=>{store.set('cn-crash',Math.min(2,store.get('cn-crash')+1));store.set('cn-crash-at',Date.now());};
+{const t=store.get('cn-alive');if(t&&Date.now()-t<6e5)crashed();else if(Date.now()-store.get('cn-crash-at')>864e5)store.set('cn-crash',0);
+ const alive=()=>store.set('cn-alive',document.hidden?0:Date.now());alive();setInterval(alive,2e4);document.addEventListener('visibilitychange',alive);addEventListener('pagehide',()=>store.set('cn-alive',0));}
+const LIGHT=store.get('cn-crash');
 try{map=new maplibregl.Map({
-  container:'map', canvasContextAttributes:{antialias:devicePixelRatio<2}, pixelRatio:Math.min(devicePixelRatio||1,2), bearing:BEARING, center:CORE_C, zoom:coreZoom(),
+  container:'map', canvasContextAttributes:{antialias:devicePixelRatio<2}, pixelRatio:Math.min(devicePixelRatio||1,LIGHT?1.5:2), bearing:BEARING, center:CORE_C, zoom:coreZoom(),
   maxBounds:[[-74.55,40.33],[-73.45,41.08]], minZoom:9, maxZoom:18.5, dragRotate:false, pitchWithRotate:false, touchPitch:false,
   cooperativeGestures:embedded, attributionControl:false, renderWorldCopies:false,
   locale:{'CooperativeGesturesHandler.WindowsHelpText':'CTRL + SCROLL TO ZOOM THE MAP','CooperativeGesturesHandler.MacHelpText':'⌘ + SCROLL TO ZOOM THE MAP','CooperativeGesturesHandler.MobileHelpText':'USE TWO FINGERS TO MOVE THE MAP'},
@@ -483,7 +490,7 @@ map.on('load',async()=>{
   L({id:'st-minor',type:'line',source:'streets',minzoom:11,filter:['==',['get','k'],'minor'],paint:{'line-color':'#2b3d55','line-width':z(11,.3,13,.7,16,2.2),'line-opacity':z(11,0,12,.55,13.5,.9)}});
   L({id:'st-major',type:'line',source:'streets',minzoom:10,filter:['==',['get','k'],'major'],paint:{'line-color':z(11.5,'#3a5170',12.8,'#7fa6d8'),'line-width':z(10,.4,13,1.2,16,3.4),'line-opacity':z(10,.3,12,.9)}});
   L({id:'st-exwy',type:'line',source:'streets',filter:['in',['get','k'],['literal',['exwy','bridge']]],paint:{'line-color':'#6a8ab4','line-width':z(9,.6,12,1.5,16,4.4),'line-opacity':z(9,.45,12,.9)}});
-  L({id:'st-flow',type:'line',source:'streets',minzoom:10,filter:['in',['get','k'],['literal',['exwy','bridge']]],paint:{'line-color':'#ffd9a8','line-width':z(10,.5,14,1.3,17,2.2),'line-opacity':z(10,.18,13,.4),'line-dasharray':[0,4,3]}});
+  L({id:'st-flow',type:'line',source:'streets',minzoom:10,filter:['in',['get','k'],['literal',['exwy','bridge']]],paint:{'line-color':'#ffd9a8','line-width':z(10,.5,14,1.3,17,2.2),'line-opacity':z(10,.14,13,.3)}});
   L({id:'ferry',type:'line',source:'ferries',paint:{'line-color':'#6fc3ee','line-dasharray':[2,2],'line-width':z(10,.8,15,1.8),'line-opacity':z(10,.35,13,.6)}});
   L({id:'sub',type:'line',source:'subway',paint:{'line-color':['step',['zoom'],'#3d4e65',11.4,['get','c']],'line-width':z(9,.6,12,1.3,15,2.6,17,3.6),'line-opacity':z(9,.55,11.4,.5,13,.8)}});
   L({id:'train-glow',type:'circle',source:'trains',minzoom:10.3,paint:{'circle-color':['get','c'],'circle-radius':z(10.3,3,14,7,17,11),'circle-blur':1,'circle-opacity':.75}});
@@ -543,7 +550,8 @@ map.on('load',async()=>{
 });
 
 /* ---------- 3D city and routes: separate files, loaded once the map is up ---------- */
-const CN={map,D,G,places:D.places,esc,BEARING,intercept:null};
+const CN={map,D,G,places:D.places,esc,BEARING,intercept:null,light:LIGHT};
+map.getCanvas().addEventListener('webglcontextlost',()=>{crashed();store.set('cn-alive',0);setTimeout(()=>location.reload(),300);});
 function addExtras(){
   Object.assign(CN,{visible:pad,select,togglePop,openDrawer,pad:padFit,drawer,dbody,crumb,reset:()=>{clearSel();setHash('');}});window.__cn=CN;CN.selected=()=>cur;map.on('rotate',()=>document.body.classList.toggle('turned',Math.abs(((map.getBearing()-BEARING)%360+540)%360-180)>4));
   const js=u=>new Promise((ok,no)=>{const e=document.createElement('script');e.src=u;e.onload=ok;e.onerror=no;document.head.appendChild(e);});
@@ -778,11 +786,10 @@ document.addEventListener('keydown',e=>{
 document.addEventListener('click',e=>{if(!e.target.closest('.searchbox'))results.classList.remove('on');});
 
 /* ---------- living city ---------- */
-const DASH=[[0,4,3],[.5,4,2.5],[1,4,2],[1.5,4,1.5],[2,4,1],[2.5,4,.5],[3,4,0],[0,.5,3,3.5],[0,1,3,3],[0,1.5,3,2.5],[0,2,3,2],[0,2.5,3,1.5],[0,3,3,1],[0,3.5,3,.5]];
 const MPD=111320;
 function prepLine(coords){const cos=Math.cos(40.7*Math.PI/180);const cum=[0];for(let i=1;i<coords.length;i++){const dx=(coords[i][0]-coords[i-1][0])*MPD*cos,dy=(coords[i][1]-coords[i-1][1])*MPD;cum.push(cum[i-1]+Math.hypot(dx,dy));}return {c:coords,cum,len:cum[cum.length-1]};}
 function along(L,d){d=((d%L.len)+L.len)%L.len;let lo=0,hi=L.cum.length-1;while(hi-lo>1){const m=(lo+hi)>>1;if(L.cum[m]<=d)lo=m;else hi=m;}const t=(d-L.cum[lo])/((L.cum[hi]-L.cum[lo])||1);return [L.c[lo][0]+(L.c[hi][0]-L.c[lo][0])*t,L.c[lo][1]+(L.c[hi][1]-L.c[lo][1])*t];}
-let trains=[],boats=[],animT0=performance.now(),lastData=0,dashI=0,lastDash=0,moving=false;
+let trains=[],boats=[],animT0=performance.now(),lastData=0,moving=false;
 function setupAnim(){
   G.subway.features.forEach(f=>{const g=f.geometry,parts=g.type==='MultiLineString'?g.coordinates:[g.coordinates];
     parts.forEach(pc=>{if(pc.length<2)return;const L=prepLine(pc);if(L.len<1500)return;const n=Math.max(1,Math.round(L.len/3800));
@@ -805,17 +812,22 @@ function speedCheck(step){if(CN.laying||moving||document.hidden)return void setT
     fxOn=false;applyFx();if(has3D)CN.set3D(false,true,false);say(has3D?'3D AND EFFECTS PAUSED FOR SPEED · TURN THEM ON UNDER LAYERS':'EFFECTS PAUSED FOR SPEED · TURN THEM ON UNDER LAYERS');};
   map.on('render',next);map.triggerRepaint();}
 let lastTouch=performance.now();['pointerdown','pointermove','wheel','keydown','touchstart'].forEach(e=>addEventListener(e,()=>{lastTouch=performance.now();},{passive:true,capture:true}));
+let inGL=false,lastSet=0;const EMPTY=()=>['trains','boats'].forEach(s=>map.getSource(s).setData({type:'FeatureCollection',features:[]})),sail=(b,t)=>{const d=(b.o+b.v*t)%(2*b.L.len);return d>b.L.len?2*b.L.len-d:d;};
+function glMovers(){const c3=c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16)/255),A=[...trains.map(q=>({q,c:c3(q.c),s:1})),...boats.map(q=>({q,c:[.8,.95,1],s:0}))],d=new Float32Array(A.length*16),o=CN.origin;
+  return {n:A.length*2,at(m){const t=(performance.now()-animT0)/1000,ok=['sub','ferry'].map(l=>map.getLayer(l)&&map.getLayoutProperty(l,'visibility')!=='none'),r=Math.min(1,Math.max(.45,(map.getZoom()-10)/5));A.forEach(({q,c,s},i)=>{const p=along(q.L,s?q.o+q.dir*q.v*t:sail(q,t)),x=(p[0]-o[0])*CN.T3.MX,y=(p[1]-o[1])*CN.T3.MY,a=ok[s?0:1]?1:0;d.set([x,y,1,m*11*r,...c,.95*a,x,y,1,m*4.2*r,1,1,1,1.4*a],i*16);});return d;}};}
 function tickAnim(now){
   requestAnimationFrame(tickAnim);
   // a phone on the table doesn't need moving trains: after 45 seconds without a touch the city holds still and the battery rests
   if(!fxOn||document.hidden||moving||now-lastTouch>45000||now-lastData<66||!map.getSource('trains'))return;
   const t=(now-animT0)/1000;
-  {lastData=now;
+  lastData=now;const T3=CN.T3;
+  // in the 3D city trains and boats are drawn as lights straight on the graphics card; without it they are ordinary map points, four times a second
+  if(T3&&CN.is3D()&&map.getZoom()>=11.3){if(!inGL){inGL=true;EMPTY();T3.movers=glMovers();}map.triggerRepaint();}
+  else{if(inGL){inGL=false;T3.movers=null;}if(now-lastSet>250){lastSet=now;
     map.getSource('trains').setData({type:'FeatureCollection',features:trains.map(tr=>({type:'Feature',properties:{c:tr.c},geometry:{type:'Point',coordinates:along(tr.L,tr.o+tr.dir*tr.v*t)}}))});
-    map.getSource('boats').setData({type:'FeatureCollection',features:boats.map(b=>{let d=(b.o+b.v*t)%(2*b.L.len);if(d>b.L.len)d=2*b.L.len-d;return {type:'Feature',properties:{},geometry:{type:'Point',coordinates:along(b.L,d)}};})});
-  }
-  if(now-lastDash>85){lastDash=now;dashI=(dashI+1)%DASH.length;map.setPaintProperty('st-flow','line-dasharray',DASH[dashI]);map.setPaintProperty('sel-zone','line-dasharray',DASH[dashI]);
-    map.setPaintProperty('tag-line','line-opacity',Math.random()<.12?.35:.85);}
+    map.getSource('boats').setData({type:'FeatureCollection',features:boats.map(b=>({type:'Feature',properties:{},geometry:{type:'Point',coordinates:along(b.L,sail(b,t))}}))});}}
+  // only things that cost nothing may change here: a new dash pattern, for example, makes the map load all its streets again
+  map.setPaintProperty('sel-zone','line-opacity',.62+.38*Math.sin(t*2.4));
   const ph=(t%1.6)/1.6; if(map.getLayer('new-pulse')){map.setPaintProperty('new-pulse','circle-radius',14+ph*18);map.setPaintProperty('new-pulse','circle-stroke-opacity',.85*(1-ph));}
 }
 const FX_LAYERS=['new-pulse','train','train-glow','boat','boat-glow','st-flow','lights','street-glow','zone-glow'];

@@ -1,5 +1,6 @@
 /* Everything between the buildings: streets, raised expressways, squares, courts, markets, parks, the waterfront and parked cars.
-   Called by city3d.js once the buildings stand; it works in small steps so the map keeps moving.
+   Called by city3d.js once the buildings stand. The raised roads are built for the whole city; all the rest only for the square
+   kilometres on screen, one at a time, and thrown away when you leave.
    T is render3d.js; board() and the palette come from city3d.js. */
 window.CITINET_GROUND=async function(CN,T,K){
 "use strict";
@@ -14,24 +15,25 @@ const NONE=[90,112,140],SAND=[150,110,40];
 const CELL=160,cells=new Map(),ck=(x,y)=>Math.floor(y/CELL)*4096+Math.floor(x/CELL);BOX.forEach(b=>{const k=ck(b[0],b[1]);if(!cells.has(k))cells.set(k,b[6]);});
 const zoneOf=(x,y)=>{for(const r of [0,1,2,3])for(let i=-r;i<=r;i++)for(let j=-r;j<=r;j++){if(Math.max(Math.abs(i),Math.abs(j))!==r)continue;const z=cells.get(ck(x+i*CELL,y+j*CELL));if(z)return z;}return null;};
 const HALF={minor:6,major:11},FOOT=/PATH|PTH|GREENWAY|TRAIL|FOOTBRIDGE|PED |OPAS/,MODELLED=/QUEENSBORO|WILLIAMSBURG BR|MANHATTAN BR|BROOKLYN BR|VERRAZZANO|GEORGE WASHINGTON|GW BR/,RUNS=/LONG ISLAND EXP|BROOKLYN QUEENS EXPY|KOSCIUSZKO/;
-/* streets as flat strips, expressways on legs */
-const roads=[];let up=0;
+/* the streets, sorted per square kilometre */
+const roads=[],byKey=new Map(),RUN=[],put=(m,k,v)=>{const l=m.get(k);l?l.push(v):m.set(k,[v]);};
+const at=new Map(),RK=(x,y)=>Math.floor(y/120)*8192+Math.floor(x/120);
 let fi=-1;for(const f of ST.features){fi++;if(!(fi%60))await rest();const {n,k}=f.properties,parts=f.geometry.type[0]==='M'?f.geometry.coordinates:[f.geometry.coordinates];if(FOOT.test(n)&&k==='bridge')continue;
-  parts.forEach((l,pi)=>{let run=0;const p=l.map(xy);for(let i=1;i<p.length;i++){const a=p[i-1],b=p[i],len=Math.hypot(b[0]-a[0],b[1]-a[1]);if(len<1)continue;const z=zoneOf((a[0]+b[0])/2,(a[1]+b[1])/2),c=z?ZONE[z].light[0]:NONE;
-    if(k==='minor'||k==='major'){const h=HALF[k];if(z)T.strip(a,b,(h+27)*2,11,c,run,fi%89);T.strip(a,b,(h+3)*2,0,c,run);T.strip(a,b,h*2,k==='major'?2:1,c,run,fi%97);roads.push({a,b,len,h,z,k,i:fi*31+i});}
-    else if(!(k==='bridge'&&MODELLED.test(n))&&!(z==='scrapwick'&&RUNS.test(n))){// a raised road; lit edges, legs every 40 metres
-      const turn=Math.atan2(b[1]-a[1],b[0]-a[0])*180/Math.PI,q=board((a[0]+b[0])/2,(a[1]+b[1])/2,turn),lift=(k==='bridge'?13:8)+((fi*7+pi*3)%10)*.09,o={lod:1};
-      q.box(0,0,len+7,15,lift,lift+1.8,[50,56,68],'deck',{lod:1,lit:c,seed:(fi*13+pi)%255});for(const v of [-7.7,7.7])q.box(0,v,len+3,.7,lift+.4,lift+2.6,STEEL,NEON,{lod:3,lit:c,power:.5});
-      for(let u=-len/2+12;u<len/2;u+=42){q.box(u,0,2.6,7,0,lift,[46,52,62],'flat',{lod:2,ty:1.7});if((up++)%3===0)q.pool(u,0,17,c,.22);}
-      if(!z&&k!=='bridge')T.strip(a,b,24,0,c,run);else if(z)T.strip(a,b,30,10,c,run,.3);}
-    run+=len;}});}
+  parts.forEach((l,pi)=>{let run=0;let a=xy(l[0]);for(let i=1;i<l.length;i++){const b=xy(l[i]),len=Math.hypot(b[0]-a[0],b[1]-a[1]);if(len>=1){const z=zoneOf((a[0]+b[0])/2,(a[1]+b[1])/2),key=T.keyOf((a[0]+b[0])/2,(a[1]+b[1])/2);
+      if(k==='minor'||k==='major'){const r={a,b,len,h:HALF[k],z,k,i:fi*31+i,f:fi,run};roads.push(r);put(byKey,key,r);const m=Math.max(1,Math.ceil(len/60)),s=new Set();for(let i=0;i<=m;i++)s.add(RK(a[0]+(b[0]-a[0])*i/m,a[1]+(b[1]-a[1])*i/m));s.forEach(q=>put(at,q,r));}
+      else if(!(k==='bridge'&&MODELLED.test(n))&&!(z==='scrapwick'&&RUNS.test(n)))put(byKey,key,{a,b,len,z,k,up:1,f:fi,pi,run});run+=len;}
+    a=b;}});}
+const lit=z=>z?ZONE[z].light[0]:NONE;
+/* a raised road: lit edges, legs every 40 metres */
+function raised(q){const {a,b,len,z,k,f,pi}=q,c=lit(z),turn=Math.atan2(b[1]-a[1],b[0]-a[0])*180/Math.PI,e=board((a[0]+b[0])/2,(a[1]+b[1])/2,turn),lift=(k==='bridge'?13:8)+((f*7+pi*3)%10)*.09;
+  e.box(0,0,len+7,15,lift,lift+1.8,[50,56,68],'deck',{lod:1,lit:c,seed:(f*13+pi)%255});for(const v of [-7.7,7.7])e.box(0,v,len+3,.7,lift+.4,lift+2.6,STEEL,NEON,{lod:3,lit:c,power:.5});
+  for(let u=-len/2+12,i=0;u<len/2;u+=42,i++){e.box(u,0,2.6,7,0,lift,[46,52,62],'flat',{lod:2,ty:1.7});if(i%3===0)e.pool(u,0,17,c,.22);}}
+function pave(q){const {a,b,z,k,run,f}=q,c=lit(z);if(q.up){if(!z&&k!=='bridge')T.strip(a,b,24,0,c,run);else if(z)T.strip(a,b,30,10,c,run,.3);return;}
+  const h=q.h;if(z)T.strip(a,b,(h+44)*2,11,c,run,f%89);T.strip(a,b,(h+3)*2,0,c,run);T.strip(a,b,h*2,k==='major'?2:1,c,run,f%97);}
 /* crossings: where an avenue meets another street */
-await rest();
-const at=new Map(),RK=(x,y)=>Math.floor(y/120)*8192+Math.floor(x/120);roads.forEach(r=>{const n=Math.max(1,Math.ceil(r.len/60)),s=new Set();for(let i=0;i<=n;i++)s.add(RK(r.a[0]+(r.b[0]-r.a[0])*i/n,r.a[1]+(r.b[1]-r.a[1])*i/n));s.forEach(k=>{const l=at.get(k);l?l.push(r):at.set(k,[r]);});});
-const done=new Set(),cross=[];
-let ri=0;for(const r of roads){if(!(++ri%400))await rest();if(r.k!=='major'||!r.z)continue;const dx=r.b[0]-r.a[0],dy=r.b[1]-r.a[1],n=Math.max(1,Math.ceil(r.len/60)),s=new Set();for(let i=0;i<=n;i++)s.add(RK(r.a[0]+dx*i/n,r.a[1]+dy*i/n));
+function crossings(key){const done=new Set(),out=[];for(const r of byKey.get(key)||[]){if(r.k!=='major'||!r.z)continue;const dx=r.b[0]-r.a[0],dy=r.b[1]-r.a[1],n=Math.max(1,Math.ceil(r.len/60)),s=new Set();for(let i=0;i<=n;i++)s.add(RK(r.a[0]+dx*i/n,r.a[1]+dy*i/n));
   s.forEach(k=>(at.get(k)||[]).forEach(q=>{if(q===r)return;const ex=q.b[0]-q.a[0],ey=q.b[1]-q.a[1],w=dx*ey-dy*ex;if(Math.abs(w)<r.len*q.len*.75)return;const t=((q.a[0]-r.a[0])*ey-(q.a[1]-r.a[1])*ex)/w,u=((q.a[0]-r.a[0])*dy-(q.a[1]-r.a[1])*dx)/w,m=6/r.len,v=6/q.len;if(t<-m||t>1+m||u<-v||u>1+v)return;
-    const x=r.a[0]+dx*t,y=r.a[1]+dy*t,ix=Math.round(x/30),iy=Math.round(y/30);for(let i=-1;i<2;i++)for(let j=-1;j<2;j++)if(done.has((ix+i)*1e5+iy+j))return;done.add(ix*1e5+iy);const ux=dx/r.len,uy=dy/r.len,L=q.h+4.6;T.strip([x-ux*L,y-uy*L],[x+ux*L,y+uy*L],(r.h+4.6)*2,3,ZONE[r.z].light[0],0);cross.push({x,y,r,q});}));}
+    const x=r.a[0]+dx*t,y=r.a[1]+dy*t,ix=Math.round(x/30),iy=Math.round(y/30);for(let i=-1;i<2;i++)for(let j=-1;j<2;j++)if(done.has((ix+i)*1e5+iy+j))return;done.add(ix*1e5+iy);out.push({x,y,r,q});}));}return out;}
 
 /* ---------- street life ---------- */
 const tree=(b,u,v,s,c,lod=2)=>{b.box(u,v,.7*s,.7*s,0,3*s,[58,44,36],'flat',{lod});b.drum(u,v,2.7*s,2.4*s,5.4*s,c,'green',{lod,tx:.75,ty:.75});b.drum(u,v,2*s,5.2*s,8*s,mix(c,[70,120,90],.25),'green',{lod,tx:.15,ty:.15});};
@@ -51,14 +53,14 @@ const LIFE={
 };
 const STEP={crownspine:[34,30],ledger:[24,30],neonward:[30,30],velvet:[36,32],northwall:[52,60],scrapwick:[60,60],harborline:[60,60],grid:[78,190],verge:[90,120]},PARK={crownspine:.16,ledger:.12,neonward:.24,velvet:.26,northwall:.24,scrapwick:.14,harborline:.14,grid:.05,verge:.03};
 const CARS=[[40,44,54],[56,58,66],[24,26,34],[70,40,40],[38,56,72],[78,70,52]];
-for(const q of roads){if(!(++ri%60))await rest();if(!q.z||q.len<26)continue;const Z=ZONE[q.z],r=dice(q.i*977+q.a[0]*3|0),b=board((q.a[0]+q.b[0])/2,(q.a[1]+q.b[1])/2,Math.atan2(q.b[1]-q.a[1],q.b[0]-q.a[0])*180/Math.PI),big=q.k==='major',st=STEP[q.z][big?0:1];
+function live(q){if(!q.z||q.len<26)return;const Z=ZONE[q.z],r=dice(q.i*977+q.a[0]*3|0),b=board((q.a[0]+q.b[0])/2,(q.a[1]+q.b[1])/2,Math.atan2(q.b[1]-q.a[1],q.b[0]-q.a[0])*180/Math.PI),big=q.k==='major',st=STEP[q.z][big?0:1];
   for(let u=-q.len/2+13+r()*8;u<q.len/2-12;u+=st*(.8+r()*.4))LIFE[q.z](b,r,q.h,u,Z.light,big);
   if(big)for(let u=-q.len/2+17,i=0;u<q.len/2-14;u+=68,i++)post(b,u,i%2?q.h+.7:-q.h-.7,LAMP);
   // cars along the kerb
   for(let u=-q.len/2+15;u<q.len/2-15;u+=7.2)for(const s of [-1,1])if(r()<PARK[q.z]){const c=near(CARS[r()*6|0],r,8),v=s*(q.h-1.4);b.box(u,v,4.8,1.9,.3,1.1,c,'flat',{lod:4});b.box(u-.2,v,2.6,1.7,1.1,1.7,mix(c,[10,14,22],.6),'flat',{lod:4,tx:.7,ty:.86});if(r()<.3)b.box(u-s*2.42,v,.12,1.6,.7,.95,STEEL,NEON,{lit:r()<.7?RED:LAMP,lod:4});}}
 /* big crossings get a ring of light overhead */
-cross.forEach((c,i)=>{const z=c.r.z,m={crownspine:4,neonward:6,ledger:9,velvet:16,harborline:14,scrapwick:18,northwall:16,grid:11}[z];if(c.q.k!=='major'||!m||i%m)return;const Z=ZONE[z],b=board(c.x,c.y,Math.atan2(c.r.b[1]-c.r.a[1],c.r.b[0]-c.r.a[0])*180/Math.PI),R=c.r.h+1;
-  for(const u of [-1,1])for(const v of [-1,1])b.box(u*(R+1.4),v*(R+1.4),.9,.9,0,13,STEEL,'flat',{lod:2});for(const s of [-1,1]){b.box(0,s*(R+1.4),R*2+3,.7,12.4,13,STEEL,'flat',{lod:2});b.box(s*(R+1.4),0,.7,R*2+3,12.4,13,STEEL,'flat',{lod:2});}b.drum(0,0,R*.86,12.2,13,STEEL,NEON,{lit:Z.light[i%2],hole:.93,lod:2,power:.95});b.pool(0,0,R*2.4,Z.light[i%2],.4);b.halo(0,0,12,R*1.5,Z.light[i%2],.22);});
+function rings(c){const i=Math.abs(Math.round(c.x*7+c.y*13)),z=c.r.z,m={crownspine:4,neonward:6,ledger:9,velvet:16,harborline:14,scrapwick:18,northwall:16,grid:11}[z];if(c.q.k!=='major'||!m||i%m)return;const Z=ZONE[z],b=board(c.x,c.y,Math.atan2(c.r.b[1]-c.r.a[1],c.r.b[0]-c.r.a[0])*180/Math.PI),R=c.r.h+1;
+  for(const u of [-1,1])for(const v of [-1,1])b.box(u*(R+1.4),v*(R+1.4),.9,.9,0,13,STEEL,'flat',{lod:2});for(const s of [-1,1]){b.box(0,s*(R+1.4),R*2+3,.7,12.4,13,STEEL,'flat',{lod:2});b.box(s*(R+1.4),0,.7,R*2+3,12.4,13,STEEL,'flat',{lod:2});}b.drum(0,0,R*.86,12.2,13,STEEL,NEON,{lit:Z.light[i%2],hole:.93,lod:2,power:.95});b.pool(0,0,R*2.4,Z.light[i%2],.4);b.halo(0,0,12,R*1.5,Z.light[i%2],.22);}
 
 /* ---------- open lots: the ground where nothing was built ---------- */
 const stall=(b,r,u,v,c)=>{b.box(u,v,3.4,2.6,0,2.3,[60,46,48],'flat',{lod:4});b.box(u,v,4.2,3.6,2.3,3.6,STEEL,NEON,{lit:c,lod:2,power:.62,ty:.15});};
@@ -73,42 +75,41 @@ const LOT={
   solar(b,r,w,d,Z,L,s){s(10);for(let v=-d/2+3;v<d/2-2;v+=4.4)b.box(0,v,w-4,3,.8,2.2,[26,40,78],'flat',{lod:2,ty:.2});},
   pool(b,r,w,d,Z,L,s){s(10);b.box(0,0,w*.7,d*.6,0,.3,[14,34,46],'flat',{lod:1});if(r()<.4)b.box(w*.1,0,8,2.6,.3,1.9,[96,88,76],'flat',{lod:2,tx:.8,ty:.7,turn:r()*50});}
 };
-/* a row of low houses, or of workshops in the working districts */
-const ROOFC=[44,42,48];
-function rows(b,r,w,d,Z,L,z){const work=z==='scrapwick'||z==='harborline';let u=-w/2;while(u<w/2-4){let q=work?12+r()*9:7+r()*5;if(w/2-u-q<5)q=w/2-u;const h=work?5+r()*5:z==='verge'?4+r()*4:8+r()*(z==='neonward'?12:6),x=u+q/2,W=near(Z.wall[r()*3|0],r,26);
-  b.box(x,0,q-.3,d,0,h,W,work?'works':'home',{lit:L[r()<.7?0:r()*3|0],seed:r()*255,lod:3});
-  if(work)b.box(x,-d/2-.3,q*.42,.5,.3,4,STEEL,r()<.35?NEON:'flat',{lit:L[r()*2|0],power:.45,lod:2});
-  else{b.box(x,0,q-.1,d+.5,h,h+.9,mix(W,ROOFC,.5),'flat',{lod:2});if(r()<.7)b.box(x+(r()-.5)*q*.4,-d/2-1,1.8,2,0,1.3,[86,82,80],'flat',{lod:4});if(r()<.35)b.box(x+(r()-.5)*q*.4,(r()-.5)*d*.5,2.4,2.2,h+.9,h+2.6,STEEL,'flat',{lod:2});if(r()<.16)b.box(x,-d/2-.5,q*.7,1,3,3.7,STEEL,NEON,{lit:L[r()*3|0],lod:2,power:.7});}
-  u+=q;}}
-const tank=(b,u,v,r,h,W,c)=>{b.drum(u,v,r,0,h,W,'flat',{lod:3});b.drum(u,v,r+.3,h*.72,h*.72+.7,STEEL,NEON,{lit:c,lod:2,power:.6});};
-const FIELD={
-  rail(b,r,Z,L,s){s(10);for(let v=-24;v<=24;v+=8){b.box(0,v,57,1.5,0,.25,[70,66,60],'flat',{lod:2});if(r()<.6){const n=1+(r()*3|0),u0=-20+r()*12;for(let i=0;i<n;i++)b.box(u0+i*14.5,v,13.6,3.1,.5,4.4,near([[86,58,44],[56,66,76],[74,78,60]][r()*3|0],r,16),'works',{lit:L[0],seed:r()*255,lod:3});}}b.box(25,25,.8,.8,0,17,STEEL,'flat',{lod:2});b.halo(25,25,17,11,LAMP,.6);b.pool(22,22,46,LAMP,.3);},
-  tanks(b,r,Z,L,s){s(10);for(const u of [-15,15])for(const v of [-15,15])if(r()<.85)tank(b,u,v,9+r()*3,8+r()*9,near([66,72,80],r,10),L[0]);b.beam(-15,0,5,15,0,5,.9,RUST,{lod:2});b.pool(0,0,50,L[0],.2);},
-  solar(b,r,Z,L,s){s(10);for(let v=-24;v<=24;v+=7.5)b.box(0,v,52,4.6,1,3,[26,42,84],'flat',{lod:3,ty:.25});},
-  stacks(b,r,Z,L,s){s(10);for(let u=-22;u<=22;u+=14.5)for(let v=-24;v<=24;v+=5.4){const n=r()*4|0;for(let i=0;i<n;i++)b.box(u,v,12.2,2.5,i*2.7,i*2.7+2.6,near([[52,78,112],[110,62,44],[92,88,60],[58,92,82]][r()*4|0],r,14),'flat',{lod:3});}b.box(0,0,1,1,0,19,STEEL,'flat',{lod:2});b.halo(0,0,19,12,LAMP,.6);b.pool(0,0,52,LAMP,.3);},
-  heaps(b,r,Z,L,s){s(10);for(let i=0;i<5;i++){const q=12+r()*13;b.box((r()-.5)*38,(r()-.5)*38,q,q*(.6+r()*.5),0,4+r()*8,near(mix(r()<.6?RUST:STEEL,[30,28,28],.45),r,14),'flat',{lod:3,tx:.35,ty:.3,turn:r()*90});}for(let i=0;i<9;i++)b.box((r()-.5)*50,(r()-.5)*50,3+r()*3,2,0,1+r()*2,near(STEEL,r,24),'flat',{lod:4,turn:r()*90});if(r()<.3){b.box(0,0,2,2,0,24,SAND,'flat',{lod:2});b.beam(-8,0,23,24,0,25,1.3,SAND,{lod:2});b.halo(0,0,24,7,RED,.6);}},
-  farm(b,r,Z,L,s){s(9);for(const v of [-19,0,19]){b.box(0,v,50,12,0,5,[40,70,66],'office',{lit:[120,255,190],seed:r()*255,lod:3,ty:.7});}b.pool(0,0,54,[90,240,170],.22);},
-  grove(b,r,Z,L,s){s(9);for(let i=0;i<13;i++)tree(b,(r()-.5)*52,(r()-.5)*52,.9+r()*.8,near(TREE,r,10),i<6?3:2);}
-};
-const FMIX={scrapwick:['heaps','heaps','rail','rail','stacks','tanks'],harborline:['stacks','stacks','stacks','tanks','rail'],grid:['grove','farm','solar','grove','rail'],northwall:['grove','farm','solar'],verge:['heaps','grove','tanks']};
 const MIXED={crownspine:['square','square','garden'],ledger:['square','square','parking'],neonward:['market','market','court','homes'],velvet:['garden','square','garden','court'],northwall:['court','garden','homes','parking','market'],scrapwick:['scrap','scrap','homes','parking'],harborline:['scrap','parking','solar','homes'],grid:['court','garden','parking','homes','solar','market'],verge:['pool','pool','garden','homes']};
-{let x=0,y=0;const L=B.lots||[];for(let i=0;i<L.length;i+=6){if(!(i%90))await rest();x+=L[i];y+=L[i+1];const w=L[i+2],d=L[i+3],t=L[i+4],z=B.zones[L[i+5]],Z=ZONE[z],r=dice(x*31+y*17),b=board(x,y,t),seed=r();
-  if(d<=14){rows(b,r,w,d,Z,Z.light,z);continue;}
-  const lay=kind=>T.strip(b.at(-w/2,0),b.at(w/2,0),d,kind,Z.light[0],0,seed);
-  if(d>50){const lay=kind=>T.strip([x-35.5,y],[x+35.5,y],71,kind,Z.light[0],0,seed);// neighbouring fields share one use, so big yards read as one place
-    const M=FMIX[z],q=dice(Math.round(x/420)*131+Math.round(y/420)*17);FIELD[M[q()*M.length|0]](b,r,Z,Z.light,lay);}
-  else{const M=MIXED[z];LOT[M[r()*M.length|0]](b,r,w,d,Z,Z.light,lay);}}}
+const lots=new Map();{let x=0,y=0;const L=B.lots||[];for(let i=0;i<L.length;i+=6){x+=L[i];y+=L[i+1];put(lots,T.keyOf(x,y),[x,y,L[i+2],L[i+3],L[i+4],B.zones[L[i+5]]]);}}
+// the ground of a lot is a strip, what stands on it is detail: this runs once for each
+function lot([x,y,w,d,t,z],ground){const Z=ZONE[z],r=dice(x*31+y*17),b=board(x,y,t),seed=r(),lay=kind=>{if(ground)T.strip(b.at(-w/2,0),b.at(w/2,0),d,kind,Z.light[0],0,seed);};const m=MIXED[z];LOT[m[r()*m.length|0]](b,r,w,d,Z,Z.light,lay);}
 
-await rest();
 /* ---------- parks: trees, and the lakes of light in between ---------- */
 const inside=(p,g)=>{let c=false;g.forEach(r=>{for(let i=0,j=r.length-1;i<r.length;j=i++){const a=r[i],b=r[j];if((a[1]>p[1])!==(b[1]>p[1])&&p[0]<(b[0]-a[0])*(p[1]-a[1])/(b[1]-a[1])+a[0])c=!c;}});return c;};
-G.parks.features.forEach(f=>(f.geometry.type==='MultiPolygon'?f.geometry.coordinates:[f.geometry.coordinates]).forEach(g=>{const p=g.map(r=>r.map(xy)),X=p[0].map(q=>q[0]),Y=p[0].map(q=>q[1]),r=dice(77);for(let x=Math.min(...X);x<Math.max(...X);x+=27)for(let y=Math.min(...Y);y<Math.max(...Y);y+=27){const q=[x+(r()-.5)*24,y+(r()-.5)*24];const clump=Math.sin(q[0]/95)+Math.cos(q[1]/120)+Math.sin((q[0]+q[1])/210);if(clump<-.5||r()<.25||!inside(q,p))continue;const b=board(q[0],q[1],r()*90);tree(b,0,0,1+r()*.9,near(TREE,r,10),r()<.45?1:2);if(r()<.03){b.halo(0,0,5,22,[90,255,200],.22);b.pool(0,0,34,[80,240,190],.24);}}}));
+const parks=[];G.parks.features.forEach(f=>(f.geometry.type==='MultiPolygon'?f.geometry.coordinates:[f.geometry.coordinates]).forEach(g=>{const p=g.map(r=>r.map(xy)),X=p[0].map(q=>q[0]),Y=p[0].map(q=>q[1]);parks.push({p,x0:Math.min(...X),x1:Math.max(...X),y0:Math.min(...Y),y1:Math.max(...Y)});}));
+function trees(x0,y0,S){for(const g of parks){if(g.x1<x0||g.x0>x0+S||g.y1<y0||g.y0>y0+S)continue;const r=dice(x0*3+y0+Math.round(g.x0));for(let x=Math.max(x0,g.x0);x<Math.min(x0+S,g.x1);x+=27)for(let y=Math.max(y0,g.y0);y<Math.min(y0+S,g.y1);y+=27){const q=[x+(r()-.5)*24,y+(r()-.5)*24];const clump=Math.sin(q[0]/95)+Math.cos(q[1]/120)+Math.sin((q[0]+q[1])/210);if(clump<-.5||r()<.25||!inside(q,g.p))continue;const b=board(q[0],q[1],r()*90);tree(b,0,0,1+r()*.9,near(TREE,r,10),2);if(r()<.03){b.halo(0,0,5,22,[90,255,200],.22);b.pool(0,0,34,[80,240,190],.24);}}}}
 
 await rest();
 /* ---------- the waterfront: a lit quay, and its light on the water ---------- */
-G.land.features.forEach(f=>(f.geometry.type==='MultiPolygon'?f.geometry.coordinates:[f.geometry.coordinates]).forEach(g=>g.forEach(r=>{const p=r.map(xy);let area=0;for(let i=1;i<p.length;i++)area+=p[i-1][0]*p[i][1]-p[i][0]*p[i-1][1];let run=0;const L=p.length;
-  for(let i=1;i<L;i++){let a=p[i-1],b=p[i];const len=Math.hypot(b[0]-a[0],b[1]-a[1]);if(len<4)continue;const z=zoneOf((a[0]+b[0])/2,(a[1]+b[1])/2);if(!z)continue;const c=ZONE[z].light[0];if(area<0)[a,b]=[b,a];// walk with the land on the left
-    T.strip(a,b,72,5,c,run);const nx=-(b[1]-a[1])/len*3.4,ny=(b[0]-a[0])/len*3.4;if(z!=='verge')T.strip([a[0]+nx,a[1]+ny],[b[0]+nx,b[1]+ny],7,4,c,run);run+=len;}})));
-await T.more(rest);
-return {roads:roads.length,cross:cross.length};
+const quay=new Map();G.land.features.forEach(f=>(f.geometry.type==='MultiPolygon'?f.geometry.coordinates:[f.geometry.coordinates]).forEach(g=>g.forEach(r=>{const p=r.map(xy);let area=0;for(let i=1;i<p.length;i++)area+=p[i-1][0]*p[i][1]-p[i][0]*p[i-1][1];let run=0;
+  for(let i=1;i<p.length;i++){let a=p[i-1],b=p[i];const len=Math.hypot(b[0]-a[0],b[1]-a[1]);if(len<4)continue;const z=zoneOf((a[0]+b[0])/2,(a[1]+b[1])/2);if(!z)continue;if(area<0)[a,b]=[b,a];// walk with the land on the left
+    put(quay,T.keyOf((a[0]+b[0])/2,(a[1]+b[1])/2),{a,b,len,z,run});run+=len;}})));
+const shore=({a,b,len,z,run})=>{const c=ZONE[z].light[0];T.strip(a,b,72,5,c,run);const nx=-(b[1]-a[1])/len*3.4,ny=(b[0]-a[0])/len*3.4;if(z!=='verge')T.strip([a[0]+nx,a[1]+ny],[b[0]+nx,b[1]+ny],7,4,c,run);};
+
+/* ---------- one square kilometre at a time ---------- */
+const {map}=CN,S=T.CHUNK,ALL=[1,1,1,1,1],SMALL=[0,0,1,0,1],GROUND=[0,0,0,0,0];
+const lay={
+  g:k=>T.square('g'+k,k,only=>{only(GROUND);(byKey.get(k)||[]).forEach(pave);crossings(k).forEach(({x,y,r,q})=>{const L=q.h+4.6,ux=(r.b[0]-r.a[0])/r.len,uy=(r.b[1]-r.a[1])/r.len;T.strip([x-ux*L,y-uy*L],[x+ux*L,y+uy*L],(r.h+4.6)*2,3,ZONE[r.z].light[0],0);});(lots.get(k)||[]).forEach(l=>lot(l,true));(quay.get(k)||[]).forEach(shore);},0),
+  d:k=>T.square('d'+k,k,only=>{only(SMALL);CN.details(k);(byKey.get(k)||[]).forEach(q=>q.up&&raised(q));only(ALL);(byKey.get(k)||[]).forEach(q=>q.up||live(q));crossings(k).forEach(rings);(lots.get(k)||[]).forEach(l=>lot(l,false));trees((k%1000-500)*S,(Math.floor(k/1000)-500)*S,S);})
+};
+// how much may be kept at once. A phone gets less: it has less memory, and a smaller screen to fill
+const small=Math.min(innerWidth,innerHeight)<700,ROOM=CN.light?{g:14,d:3}:{g:small?26:60,d:small?6:18},REACH={g:small?6500:9000,d:small?2200:3600};let busy=false,again=false;
+async function around(){if(busy){again=true;return;}busy=true;
+  try{do{again=false;const z=map.getZoom(),on=CN.is3D(),want=[];
+      if(on&&z>=13.7&&!T.layer.lite)T.around(REACH.d/2**Math.max(0,z-15)).slice(0,ROOM.d).forEach(k=>want.push('d'+k));if(on&&z>=12.9)T.around(REACH.g/2**Math.max(0,z-14.5)).slice(0,ROOM.g).forEach(k=>want.push('g'+k));
+      want.sort((a,b)=>(a[0]==='g'?0:1)-(b[0]==='g'?0:1));const W=new Set(want);
+      // throw away what is out of sight as soon as there is too much
+      for(const t of ['g','d']){const have=[...T.squares.keys()].filter(q=>q[0]===t&&!W.has(q)),keep=on?Math.max(0,Math.round(ROOM[t]*1.25)-want.filter(q=>q[0]===t).length):0;have.slice(0,Math.max(0,have.length-keep)).forEach(T.drop);}
+      for(const id of want){if(again)break;if(T.squares.has(id))continue;lay[id[0]](+id.slice(1));await rest();}
+    }while(again);}finally{busy=false;}}
+CN.around=around;let timer=0;map.on('move',()=>{if(!timer)timer=setTimeout(()=>{timer=0;around();},160);});map.on('moveend',around);
+let nr=0;for(const l of byKey.values()){if(!(++nr%40))await rest();l.forEach(r=>r.up&&raised(r));}T.more();// the raised roads belong to the skyline: they stay
+await around();
+return {roads:roads.length};
 };
