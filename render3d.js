@@ -102,6 +102,8 @@ vec3 windows(vec2 f,vec2 c,vec2 s,float p,float rows,float tint){
   float tone=h1(id.yx*1.7+v_seed*3.+9.);vec3 c1=tone<tint?v_lit:tone<tint+(1.-tint)*.62?WARM:COOL;
   return c1*on*a.x*a.y*(.35+.75*h1(id+4.));}
 float line(float x,float w){float d=abs(x),p=fwidth(x);return (1.-smoothstep(w,w+p,d))*min(1.,w/max(p*.5,1e-4));}
+// some houses are asleep, some are having a party
+float awake(float id){float q=h1(vec2(id+.5,v_seed+17.));return q<.3?.22:q<.8?.85:1.55;}
 // a street wall is one mass; every house along it gets its own tone
 vec3 lots(float id){float q=h1(vec2(id,v_seed+3.)),t=h1(vec2(id,v_seed+9.));return (.7+.6*q)*mix(vec3(1.12,.98,.88),vec3(.88,1.,1.14),t);}
 void main(){v_st=int(v_kind+.5);v_seed=floor(v_sd+.5);vec3 n=normalize(v_n);bool roof=n.z>.85;float side=dot(n.xy,vec2(-.55,.83));
@@ -122,12 +124,13 @@ void main(){v_st=int(v_kind+.5);v_seed=floor(v_sd+.5);vec3 n=normalize(v_n);bool
   else if(v_st==6){float k=smoothstep(.3,.9,fwidth(v_f.y)/3.);float bars=mix(.55+.45*step(.38,fract(v_f.y/3.)),.83,k);glow=v_lit*(v_size.x>9.&&v_size.y>9.?bars:1.);base=vec3(0.);}
   else if(v_st==8){glow=windows(v_f,vec2(3.2,3.6),vec2(.6,.46),.36,.0,.28);float fl=mod(v_f.y,28.8);base*=.8+.45*step(fl,3.);glow+=v_lit*.75*line(fl-3.,.35);base*=1.-.4*line(mod(v_f.x,19.2)-9.6,.8);}
   else if(v_st>=11){float lw=v_st==11?7.5:v_st==12?18.:13.,x=v_f.x+v_size.x*.5,id=floor(x/lw),r=fract(x/lw);base*=lots(id);base*=1.-.45*line((abs(r-.5)-.5)*lw,.16);
-    glow=v_st==12?windows(v_f,vec2(3.,3.4),vec2(.5,.52),.3,.0,.2):windows(v_f,vec2(2.5,3.4),vec2(.42,.5),.24,.0,.12);if(v_st==12)base*=1.+.45*(1.-smoothstep(1.,1.3,top))*(1.-smoothstep(.5,2.,fwidth(v_f.y)));
+    glow=v_st==12?windows(v_f,vec2(3.,3.4),vec2(.5,.52),.3,.0,.2):windows(v_f,vec2(2.5,3.4),vec2(.42,.5),.24,.0,.12);glow*=awake(id);if(v_st==12)base*=1.+.45*(1.-smoothstep(1.,1.3,top))*(1.-smoothstep(.5,2.,fwidth(v_f.y)));
     if(v_st==13){float gap=smoothstep(.7,.72,r);base=mix(base,vec3(.02,.035,.035),gap);glow*=1.-gap;}}
   else if(v_st==9)base*=.7+.6*h1(floor(v_f/2.5));
   else if(v_st==10)glow=v_col*WARM*.5*(.4+.6*exp(-(v_z-v_lo)/40.));
   // shop fronts: the bottom floor of every ordinary building
   if(!roof&&v_lo<.5&&v_z<5.&&(v_st==1||v_st==2||v_st==8||v_st==5||v_st==12)){vec2 b=vec2(v_f.x/5.5,v_z/5.);float q=h1(vec2(floor(b.x),v_seed));float k=1.-smoothstep(.3,1.2,fwidth(b.x));vec3 c=q<.3?v_lit:q<.62?WARM:q<.72?COOL:vec3(.0);glow=mix(vec3(.25)*WARM,c*step(.1,fract(b.x))*step(.16,b.y)*step(b.y,.8),k)*.95;}
+  if(!roof&&v_st>0&&v_st<9&&v_st!=6&&v_st!=7&&v_z>5.)glow*=mix(awake(floor(v_f.y/30.)),1.,.45);
   glow*=v_pow;base+=v_lit*street*.17+vec3(1.,.62,.3)*street*.06;
   // from high up: darker walls and fewer, brighter lights, so towers, streets and names stand out. The zone still tints its roofs
   float low=u_calm*(1.-smoothstep(22.,75.,v_z));
@@ -155,7 +158,7 @@ const apply=(m,x,y,z)=>[0,1,2,3].map(r=>m[r]*x+m[4+r]*y+m[8+r]*z+m[12+r]);
 const mc=maplibregl.MercatorCoordinate.fromLngLat(o,0),S=mc.meterInMercatorCoordinateUnits(),MODEL=[S,0,0,0,0,-S,0,0,0,0,S,0,mc.x,mc.y,0,1];
 function inView(m,c){let L=0,R=0,B=0,T=0,N=0;const r=c.r;for(let i=0;i<8;i++){const y=c.y+(i&2?CHUNK+r:-r),p=apply(m,c.x+(i&1?CHUNK+r:-r),y*(1+CURVE*y),i&4?c.top*1.6:0);if(p[0]<-p[3])L++;if(p[0]>p[3])R++;if(p[1]<-p[3])B++;if(p[1]>p[3])T++;if(p[3]<=0)N++;}return !(L===8||R===8||B===8||T===8||N===8);}
 // how far away a kind of part is still drawn (1 = the middle of the screen). A phone looks less far
-const far=(l,z)=>l===3?(layer.phone?1.7:2.2):layer.phone?(z<13?(l===1?1.3:3):2.6):z>13.5?3.4:7;
+const far=(l,z)=>l===3?(layer.phone?(z<14?1.15:1.7):2.2):layer.phone?(z<13?(l===1?1.3:3):2.6):z>13.5?3.4:7;
 const riseAt=(z,f)=>Math.max(0,Math.min(1,(z-f)/.5));
 function bindPart(buf,m,from){gl.bindVertexArray(m.vao);gl.bindBuffer(gl.ARRAY_BUFFER,buf);const q=from*SIZE,A=(l,n,t,norm,at)=>gl.vertexAttribPointer(l,n,t,norm,SIZE,q+at);
   A(2,2,gl.FLOAT,false,0);A(3,4,gl.UNSIGNED_SHORT,true,8);A(4,2,gl.SHORT,true,16);A(5,4,gl.UNSIGNED_BYTE,true,20);A(6,4,gl.UNSIGNED_BYTE,true,24);A(7,4,gl.UNSIGNED_BYTE,true,28);A(8,1,gl.FLOAT,false,32);}

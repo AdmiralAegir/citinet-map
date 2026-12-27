@@ -81,6 +81,7 @@ button,input{font:inherit;color:inherit}
 .stampchip b{color:var(--new);font-weight:400}
 .modechip{position:absolute;left:50%;top:62px;transform:translateX(-50%);z-index:3;font-family:var(--mono);font-size:11px;letter-spacing:.16em;color:var(--warn);background:var(--panel);border:1px solid var(--warn);padding:4px 10px;display:none;cursor:pointer}
 .modechip.on{display:block}
+.detail{margin:10px 2px 0;font-size:12px;color:var(--dim,#8fa3b8)}.detail:empty{display:none}
 /* drawer */
 .drawer{position:absolute;top:51px;right:0;bottom:0;width:min(380px,92vw);background:var(--panel);border-left:1px solid var(--line);z-index:5;transform:translateX(105%);transition:transform .25s ease;display:flex;flex-direction:column;backdrop-filter:blur(6px)}
 .drawer.on{transform:none}
@@ -299,7 +300,7 @@ h2.glitch{animation:glitch .42s steps(2,end) 1}
   <button class="lay" data-layer="homes" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M12 3l7 9-7 9-7-9z"/></svg><span>Crew homes</span></button>
   <button class="lay" id="b3d" hidden aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M12 3l8 4.500v9L12 21l-8-4.500v-9zM4 7.500l8 4.500 8-4.500M12 12v9"/></svg><span>3D city</span></button>
   <button class="lay fx" id="fxBtn" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/><circle cx="12" cy="12" r="2.5"/></svg><span>Effects</span></button>
-</div></div>
+</div><p class="detail" id="detail"></p></div>
 <div class="pop" id="facPop"><h4>FACTION OVERLAY · PUBLIC REPUTATION</h4><div id="facList"></div><div id="facLegend" class="flegend"></div></div>
 <div class="pop" id="keyPop"><h4>MAP KEY</h4><div class="key" id="keyList"></div></div>
 
@@ -606,7 +607,8 @@ function togglePop(btn,popEl,force){const on=force!=null?force:!popEl.classList.
   if(on){popEl.classList.add('on');btn.setAttribute('aria-pressed','true');}}
 $('keyBtn').onclick=()=>togglePop($('keyBtn'),$('keyPop'));
 $('facBtn').onclick=()=>togglePop($('facBtn'),$('facPop'));
-$('layBtn').onclick=()=>togglePop($('layBtn'),$('layPop'));
+$('layBtn').onclick=()=>{// how much of the city this device is drawing right now, see pace()
+  $('detail').textContent=!CN.is3D||!CN.is3D()?'':'3D on this device: '+['buildings','buildings and streets','everything'][CN.stage||0]+(CN.most<2&&CN.stage===CN.most?' (the most it can handle)':CN.stage<2?' (zoom in for more)':'');togglePop($('layBtn'),$('layPop'));};
 function buildKey(){
   let h=`<img src="${svgURL(iconSVG('landmark',1,0))}" alt=""><span>Visited by the crew</span><img src="${svgURL(iconSVG('landmark',0,0))}" alt=""><span>Listed, not visited</span><img src="${svgURL(iconSVG('landmark',0,1))}" alt=""><span>New since last session</span>`;
   h+=`<span class="sw" style="border:1.5px dashed #ffb347;border-radius:50%"></span><span>Street tag (unverified)</span><img src="${svgURL(homeSVG('#9b6dff'))}" alt=""><span>Crew home</span><img src="${svgURL(iconSVG('landmark',0,0).replace(/#e8eef6/g,'#6df2b0'))}" alt=""><span>A marker you placed</span><img src="${svgURL(markSVG('#f4ead2',0))}" alt=""><span>Landmark from old New York</span><img src="${svgURL(markSVG('#5ac9e6',1))}" alt=""><span>Landmark from modern New York</span>`;

@@ -94,29 +94,31 @@ function settle(id,m,x,y){if(FREE.test(id))return [m,x,y];
 const claim=(m,x,y)=>m.forEach(b=>{// keep the ground under it free of other buildings; long shapes such as bridges are cleared piece by piece
   if(b[0]==='o')disc(x+b[1],y+b[2],Math.min(b[3],110)+4);else{const n=Math.max(1,Math.ceil(b[2]/12)),k=Math.max(1,Math.ceil(b[3]/12)),c=Math.cos(b[4]*Math.PI/180),q=Math.sin(b[4]*Math.PI/180);for(let i=0;i<n;i++)for(let j=0;j<k;j++){const u=(-.5+(i+.5)/n)*b[2],v=(-.5+(j+.5)/k)*b[3];disc(x+b[0]+u*c-v*q,y+b[1]+u*q+v*c,Math.max(b[2]/n,b[3]/k)*.6+4);}}});
 const spots=[],moved=[],ALONE={'governors-island':760,'statue-of-liberty':260,'embers-rikers':620,'kennedy-skyport':900,'laguardia':420,'unisphere':260,'fresh-kills':500,'yankee-stadium':170,'washington-arch':90};// metres kept free of ordinary buildings around it
-const place=(p,m)=>{const [x0,y0]=xy([p.lon,p.lat]),[q,x,y]=settle(p.id,m,x0,y0);landmarks[p.id]=q.map(b=>{const o=b.slice(),i=b[0]==='o'?1:0;const far=Math.hypot(x-x0,y-y0)>5;if(!far){o[i]+=x-x0;o[i+1]+=y-y0;}return o.map(r1);});spots.push([x,y,p.built?170:85]);if(Math.hypot(x-x0,y-y0)>5)moved.push([p.id,LON0+x/MX,LAT0+y/MY]);claim(q,x,y);if(ALONE[p.id])disc(x,y,ALONE[p.id]);};
+const place=(p,m)=>{const [x0,y0]=xy([p.lon,p.lat]),[q,x,y]=settle(p.id,m,x0,y0);landmarks[p.id]=q.map(b=>{const o=b.slice(),i=b[0]==='o'?1:0;const far=Math.hypot(x-x0,y-y0)>15;if(!far){o[i]+=x-x0;o[i+1]+=y-y0;}return o.map(r1);});spots.push([x,y,p.built?170:85]);if(Math.hypot(x-x0,y-y0)>15)moved.push([p.id,LON0+x/MX,LAT0+y/MY]);claim(q,x,y);if(ALONE[p.id])disc(x,y,ALONE[p.id]);};
 // the landmarks in data.js have their models in landmark-models.mjs. They choose their spot first, the listed places after them
 (D.landmarks||[]).forEach(l=>{if(!MODELS[l.id])console.warn('no model yet for',l.id,'(it gets a plain tower)');place(l,MODELS[l.id]?MODELS[l.id](l):[[0,0,50,40,M,0,120,'b'],[0,0,53,43,M,116,121,'a']]);});
 D.places.forEach(p=>place(p,LM[p.id]||[[0,0,34,28,M,0,H0[p.type]||18,'b'],[0,0,35.5,29.5,M,H0[p.type]||18,(H0[p.type]||18)+1.6,'c']]));
 /* megabuildings: big shapes you can navigate by. None of them is a listed place. n: how many · kind: the shape (drawn in city3d.js) · h: height · apart: metres between them */
 const MEGA={
-  crownspine:{n:4, kind:'twin', h:[430,640],apart:620},
-  ledger:    {n:1, kind:'twin', h:[360,480],apart:420},
-  neonward:  {n:5, kind:'sign', h:[190,290],apart:560},
-  velvet:    {n:4, kind:'sign', h:[140,200],apart:650},
-  northwall: {n:4, kind:'block',h:[170,240],apart:1100},
-  scrapwick: {n:5, kind:'works',h:[110,170],apart:1100},
-  harborline:{n:4, kind:'works',h:[100,150],apart:900},
-  grid:      {n:9, kind:'block',h:[280,430],apart:1900}
+  crownspine:{n:5, kind:['twin','arch','twin'],h:[430,640],apart:560},
+  ledger:    {n:1, kind:['twin'],h:[360,480],apart:420},
+  neonward:  {n:7, kind:['sign','hive','hive'],h:[180,290],apart:480},
+  velvet:    {n:5, kind:['sign','garden'],h:[130,200],apart:600},
+  northwall: {n:7, kind:['block','hive','round'],h:[150,240],apart:900},
+  scrapwick: {n:7, kind:['works','farm','works','hive'],h:[100,170],apart:900},
+  harborline:{n:6, kind:['works','farm','round'],h:[100,160],apart:800},
+  grid:      {n:15,kind:['block','round','farm','arch'],h:[190,400],apart:1500},
+  verge:     {n:4, kind:['farm','round'],h:[90,150],apart:2600}
 };
+const quiet=[...D.landmarks||[]].filter(l=>ALONE[l.id]).map(l=>[...xy([l.lon,l.lat]),ALONE[l.id]+90]);// islands and squares that stay as they are
 const mega=[];
 {const hoods=D.neighborhoods.map(n=>xy([n.lon,n.lat]));
  const dry=(x,y,r,z)=>{for(let a=0;a<16;a++)for(const k of [0,.5,1]){const i=Math.floor((y+Math.sin(a*Math.PI/8)*r*k-Y0)/R)*W+Math.floor((x+Math.cos(a*Math.PI/8)*r*k-X0)/R);if(!open0[i]||ids[zone[i]-1]!==z)return false;}return true;};
  for(const [z,m] of Object.entries(MEGA)){const zi=ids.indexOf(z)+1;let x1=W,x2=0,y1=H,y2=0;for(let y=0;y<H;y+=8)for(let x=0;x<W;x+=8)if(zone[y*W+x]===zi){x1=Math.min(x1,x);x2=Math.max(x2,x);y1=Math.min(y1,y);y2=Math.max(y2,y);}
   const mine=[];for(let t=0;t<60000&&mine.length<m.n;t++){const x=X0+(x1+(x2-x1)*rnd())*R,y=Y0+(y1+(y2-y1)*rnd())*R;
-   if(!dry(x,y,80,z)||spots.some(s=>Math.hypot(s[0]-x,s[1]-y)<210)||mine.some(s=>Math.hypot(s[0]-x,s[1]-y)<m.apart))continue;
+   if(!dry(x,y,80,z)||spots.some(s=>Math.hypot(s[0]-x,s[1]-y)<210)||quiet.some(s=>Math.hypot(s[0]-x,s[1]-y)<s[2])||z==='crownspine'&&!PEAKS.some(([a,b,h,r])=>h>.3&&Math.hypot(xy([a,b])[0]-x,xy([a,b])[1]-y)<r*1.1)||mine.some(s=>Math.hypot(s[0]-x,s[1]-y)<m.apart))continue;
    if(z==='grid'&&!hoods.some(h=>Math.hypot(h[0]-x,h[1]-y)<2600))continue;
-   mine.push([x,y]);mega.push([m.kind,z,Math.round(x),Math.round(y),Math.round(gridAt(x,y)??0),Math.round(pick(m.h))]);disc(x,y,78);}}}
+   mine.push([x,y]);mega.push([m.kind[mine.length%m.kind.length],z,Math.round(x),Math.round(y),Math.round(gridAt(x,y)??0),Math.round(pick(m.h))]);disc(x,y,78);}}}
 // structures that run through the city: the flood wall and the dead expressway
 const runs=[];
 {const wall=D.places.find(p=>p.id==='wall-line');const [wx,wy]=xy([wall.lon,wall.lat]);
@@ -134,13 +136,16 @@ const hash=(a,b)=>{let t=Math.imul(a*374761393+b*668265263|0,1274126177);t^=t>>>
 // slow, smooth chance: neighbouring blocks get the same answer, so parts of a zone have a character of their own
 const drift=(x,y,s,q=0)=>{const X=x/s,Y=y/s,i=Math.floor(X),j=Math.floor(Y),f=X-i,g=Y-j,u=f*f*(3-2*f),v=g*g*(3-2*g);return (hash(i+q*97,j)*(1-u)+hash(i+1+q*97,j)*u)*(1-v)+(hash(i+q*97,j+1)*(1-u)+hash(i+1+q*97,j+1)*u)*v;};
 /* kinds of mass; city3d.js draws each of them */
-const KINDS=['rows','wall','houses','stone','podium','steps','split','crown','mono','drum','frame','plug','stilts','arcology','slab','shed','works','containers','office','terrace','carpet'],KI=Object.fromEntries(KINDS.map((k,i)=>[k,i]));
+const KINDS=['rows','wall','houses','stone','podium','steps','split','crown','mono','drum','frame','plug','stilts','arcology','slab','shed','works','containers','office','terrace','carpet','fin','shard','twist','bundle','gate','graft','pile','dome','tanks','hulk','cool','ring','cross','zig','hall','mill','glass','ship'],KI=Object.fromEntries(KINDS.map((k,i)=>[k,i]));
 const arcs=[],apart=(x,y,m)=>!arcs.some(q=>Math.hypot(q[0]-x,q[1]-y)<m)&&arcs.push([x,y]);// cities in one building: rare, and never close together
 const out=[],lots=[],pods=[],n=Object.fromEntries(ids.map(i=>[i,0]));let group=0;
 const known=[...D.neighborhoods,...D.places,...(D.landmarks||[]).filter(l=>!/verrazzano|fresh|laguardia|skyport/.test(l.id))].map(n=>xy([n.lon,n.lat]));
 const lab=new Int32Array(W*H),stack=new Int32Array(W*H);
 const fl=h=>Math.max(1,Math.round(h/3.4))*3.4;// whole floors
 const between=(a,b)=>a+(b-a)*rnd();
+const recent=[];// never the same tower twice in a row, or three doors down
+const fresh=l=>{const o=l.filter(k=>!recent.includes(k)),k=(o.length?o:l)[Math.floor(rnd()*(o.length||l.length))];recent.push(k);if(recent.length>5)recent.shift();return k;};
+const one=o=>{let t=0;for(const k in o)t+=o[k];t*=rnd();for(const k in o)if((t-=o[k])<=0)return k;return Object.keys(o)[0];};// {kind: weight}
 
 function block(cells,id,z){
   /* the block's own grid: the direction of the streets around it */
@@ -161,66 +166,100 @@ function block(cells,id,z){
     // nothing may tower over a landmark or a listed place: close by, buildings stay low
     if(h>38)for(const [a,b,m] of spots){const e=Math.hypot(a-x,b-y);if(e<m)h=Math.min(h,34+e*(m>100?.34:.6));}if(o.lo&&h<o.lo+30)return null;
     out.push([Math.round(x),Math.round(y),Math.round(q[2]*2)/2,Math.round(q[3]*2)/2,Math.round((a+(o.flip?180:0)+(o.turn||0)+720)%360*10)/10,Math.round(h),ids.indexOf(z),KI[kind],g,Math.round(o.lo||0)]);n[z]++;return q;};
-  const lot=(u,v,w,d)=>{const q=fit(u,v,w,d,14,12);if(!q)return;const [x,y]=to(q[0],q[1]);lots.push([Math.round(x),Math.round(y),Math.round(q[2]),Math.round(Math.max(15,q[3])),Math.round((a+360)%360),ids.indexOf(z)]);};
+  const lot=(u,v,w,d)=>{const q=fit(u,v,Math.min(w,66),Math.min(d,44),14,12);if(!q)return;const [x,y]=to(q[0],q[1]);lots.push([Math.round(x),Math.round(y),Math.round(q[2]),Math.round(Math.max(15,q[3])),Math.round((a+360)%360),ids.indexOf(z)]);};
 
-  /* both long sides built up as one wall, with a yard behind; the ends facing the avenue may stand taller */
-  const walls=(kind,h,dep,o={})=>{const u0=o.u0??-L/2,u1=o.u1??L/2,l=u1-u0,m=(u0+u1)/2;let ends=0;
-    if(o.end&&l>95){ends=Math.min(30,l*.16);for(const e of [-1,1])put(o.endKind||kind,m+e*(l/2-ends/2),0,ends,D,fl(o.end*between(.88,1.12)),{minD:12,flip:e>0});}
-    const w=l-2*ends-(ends?1.2:0),two=D>dep*2+7;
-    for(const side of two?[-1,1]:[0]){const seg=o.seg||Math.max(46,w/Math.max(1,Math.round(w/between(60,95)))),k=Math.max(1,Math.round(w/seg));for(let i=0;i<k;i++)put(kind,m-w/2+(i+.5)*w/k,side*(D/2-dep/2),w/k-(o.gap||.4),two?dep:Math.min(D,dep*1.6),fl(h*between(1-(o.wild||.14),1+(o.wild||.14))),{flip:side>0,minD:7});}};
+  const home=Math.min(...known.map(q=>Math.hypot(q[0]-cx,q[1]-cy))),fine=home<1000||f>.25;
+  /* one side of a street: buildings of different width, height and depth next to each other, and now and then a gap where people made something.
+     kinds: {kind: weight}. Close to the places on the map the buildings are narrow, far away they are wide, so the city stays light */
+  const street=(kinds,h,dep,v,flip,o={})=>{const l=o.l||L,m=o.m||0,size=(o.size||1)*(fine?1:2.3);let u=-l/2,last=0;
+    while(u<l/2-9){let w=(rnd()<.24?between(17,26):rnd()<.72?between(28,50):between(52,88))*size;if(l/2-u-w<16*size)w=l/2-u;const mid=u>-l/2+20&&u+w<l/2-20;
+      if(mid&&rnd()<(o.gap??.07)&&w<60){lot(m+u+w/2,v,w-4,dep);u+=w;last=0;continue;}
+      const q=rnd(),wild=o.wild??1;let k=q<.5?between(.86,1.12):q<.74?between(.5,.78):q<.94?between(1.25,1.7):between(1.8,o.spike||2);k=1+(k-1)*wild;if(Math.abs(k-last)<.09)k+=.16;last=k;
+      put(one(kinds),m+u+w/2,v+(flip?-1:1)*between(0,o.shy??2.5),w-.4,dep*between(.88,1.18),fl(h*k),{flip,minD:7});u+=w;}};
+  const both=(kinds,h,dep,o={})=>{const two=D>dep*2+8;if(!two){street(kinds,h,Math.min(D,dep*1.6),0,false,o);return;}
+    for(const e of [-1,1])street(kinds,h*(o.lop?1+e*o.lop:1),dep,e*(D/2-dep/2),e>0,o);
+    const mid=D-dep*2;if(mid>34&&o.back!==0){if(rnd()<.5)street(o.back||kinds,h*.6,Math.min(15,mid*.42),0,rnd()<.5,{...o,l:L*between(.5,.85),gap:.3});else lot(0,0,Math.min(L-16,70),mid-8);}else if(mid>13&&rnd()<.3)lot(between(-.2,.2)*L,0,Math.min(L*.5,54),mid-3);};
+  /* four sides around a court */
+  const court=(kinds,h,dep,o={})=>{const e=Math.min(dep+4,L*.2);for(const q of [-1,1]){street(kinds,h,dep,q*(D/2-dep/2),q>0,{...o,l:L-2*e-1,gap:.02});put(one(o.ends||kinds),q*(L/2-e/2),0,e,D,fl(h*(q>0?between(1.2,2.1):between(.7,1.1))),{minD:14,flip:q>0});}lot(0,0,L-2*e-8,D-2*dep-5);};
   const tower=(kind,u,v,w,d,h,o={})=>put(kind,u,v,w,d,h,{minW:20,minD:18,...o});
   const pickOf=l=>l[Math.floor(rnd()*l.length)];
   const cut=(l,want)=>{const k=Math.max(1,Math.round(l/want));return [...Array(k)].map((_,i)=>[-l/2+(i+.5)*l/k,l/k]);};
   const yard=(want=2)=>{for(const [u,w] of cut(L,46).slice(0,want))lot(u,0,w-6,Math.min(26,D-8));};
 
   if(L<18||D<9)return;
-  // far from anything on the map: one low mass per block, so the city runs on to its edge without costing much
-  const home=Math.min(...known.map(q=>Math.hypot(q[0]-cx,q[1]-cy)));
-  if(home>(z==='grid'?2300:z==='northwall'?2100:1500)&&f<.2&&['grid','northwall','verge'].includes(z)){if(z==='verge'&&drift(cx,cy,1700,12)<.45)return;put('carpet',0,0,L,D,z==='verge'?6:8+5*drift(cx,cy,900,13));return;}
+  // far from anything on the map: one low mass per block, so the city runs on to its edge without costing much. Here and there something stands up
+  if(home>(z==='grid'?2300:z==='northwall'?2100:1500)&&f<.2&&['grid','northwall','verge'].includes(z)){if(z==='verge'&&drift(cx,cy,1700,12)<.45)return;const q=rnd();
+    if(z!=='verge'&&q<.05&&L>60&&D>40){put(fresh(['ring','cross','zig','cool','tanks','slab']),0,0,Math.min(L,64),Math.min(D,54),between(36,110),{minD:24});return;}
+    put('carpet',0,0,L*(q<.2?.6:1),D,(z==='verge'?6:8+5*drift(cx,cy,900,13))*(q>.86?1.9:q>.7?1.35:1));return;}
   if(D<20){// a thin strip between two streets
-    if(z==='crownspine'||z==='ledger'){if(D>14)put(f>.4?'office':'stone',0,0,Math.min(L,70),D,fl(30+f*60*rnd()));}else if(rnd()<.75)put(['scrapwick','harborline'].includes(z)?'shed':z==='verge'?'houses':'rows',0,0,L,D,['scrapwick','harborline','verge'].includes(z)?7:fl(12));return;}
+    if(z==='crownspine'||z==='ledger'){if(D>14)put(f>.4?'office':'stone',0,0,Math.min(L,70),D,fl(30+f*60*rnd()));}else if(rnd()<.75)put(['scrapwick','harborline'].includes(z)?one({shed:3,containers:2,glass:2}):z==='verge'?'houses':'rows',0,0,L,D,['scrapwick','harborline','verge'].includes(z)?7:fl(12));return;}
+  const roll=rnd(),wet=()=>{for(let i=0;i<12;i++)if(!open0[cell(cx+Math.cos(i*.5236)*190,cy+Math.sin(i*.5236)*190)])return true;return false;};// is there water close by?
 
-  if(z==='crownspine'||z==='ledger'){const led=z==='ledger',fam=drift(cx,cy,520,1),T=fam<.3?['mono','steps']:fam<.5?['crown','mono']:fam<.72?['split','frame']:['drum','steps'],corn=led?34+46*f:24+34*f;
-    if(L>125&&D>50&&f>.3&&rnd()<.16&&reg>.8&&apart(cx,cy,led?700:1050)){put('arcology',0,0,Math.min(L,230),D,Math.round(110+190*f));return;}
-    if(f<.24&&!led){walls(rnd()<.6?'rows':'wall',fl(16+30*f),15,{end:32+90*f,endKind:'wall',wild:.08});return;}
-    if(f<.5){walls(led?'stone':'wall',corn,led?22:19,{end:corn*(1.5+rnd()*.9),endKind:rnd()<.45?'office':led?'stone':'wall',wild:.12});
-      if(D>44&&rnd()<.3+f*.5&&L>100)tower(pickOf(T),between(-.16,.16)*L,0,34,Math.min(34,D-10),110+210*f*between(.7,1.1));return;}
-    // the core: parcels side by side, towers on shared bases, old stone in between
-    const P=cut(L,L>170?82:74),pod=fl(led?26:22+10*drift(cx,cy,300,2));let last='';
-    P.forEach(([u,w],i)=>{const end=i===0||i===P.length-1,r=rnd();
-      if(r<.2&&P.length>1&&last!=='stone'){last='stone';put('stone',u,0,w-1,D,fl(60+80*f*between(.6,1.1)));return;}
-      if(r<.27&&P.length>2&&!end){last='';lot(u,0,w-8,D-8);return;}
-      last='pod';const q=put('podium',u,0,w-1.2,D,pod,{minD:24,minW:26});if(!q)return;const [px,py]=to(q[0],q[1]);pods.push([px,py,z,pod,a]);
-      const h=(led?120:110)+(led?230:330)*f**1.35*between(.62,1.08)*(end?1:.86);tower(pickOf(T),q[0],q[1],Math.min(48,q[2]*.66),Math.min(44,q[3]*.76),h);});return;}
+  if(z==='crownspine'||z==='ledger'){const led=z==='ledger',corn=led?34+46*f:24+34*f;
+    const T=led?['steps','mono','crown','bundle','shard','split','frame','fin','drum']:['mono','steps','crown','split','frame','drum','fin','shard','twist','bundle','gate'];
+    if(L>125&&D>50&&f>.3&&roll<.14&&reg>.8&&apart(cx,cy,led?700:1050)){put('arcology',0,0,Math.min(L,230),D,Math.round(110+190*f));return;}
+    if(f<.24&&!led){if(roll<.18&&D>44)court({rows:3,wall:2,stone:1},fl(22+30*f),15);else both({rows:5,wall:3,stone:1.4,graft:.5,office:.6},fl(18+34*f),15,{wild:.8,spike:3});return;}
+    if(f<.5){both(led?{stone:5,wall:1,office:1.4,graft:1.2}:{wall:4,stone:1.6,office:2,graft:.9},corn,led?22:19,{spike:2.6});
+      if(D>44&&roll<.35+f*.5&&L>100)tower(fresh(T),between(-.22,.22)*L,0,between(28,42),Math.min(36,D-10),110+210*f*between(.5,1.25));return;}
+    // the core: parcels of different size side by side. Towers on a shared base or on their own square, old stone in between
+    let u=-L/2,last='';while(u<L/2-24){let w=between(48,L>170?112:92);if(L/2-u-w<44)w=L/2-u;const m=u+w/2,r=rnd(),k=rnd(),tall=k<.1?between(1.25,1.45):k<.45?between(.42,.68):between(.7,1.08),h=((led?120:110)+(led?230:330)*f**1.35)*tall;u+=w;
+      if(r<.2&&last!=='stone'){last='stone';put('stone',m,0,w-1,D,fl(60+90*f*between(.4,1.15)));continue;}
+      if(r<.27&&last!=='lot'){last='lot';lot(m,0,w-8,D-8);continue;}
+      if(r<.36){last='graft';put('graft',m,0,w-2,D-2,fl(70+110*f*rnd()));continue;}
+      if(r<.52&&D>40){last='own';const q=tower(fresh(T),m,D*.08,Math.min(64,w*.74),Math.min(52,D*.74),h*1.06);if(q)lot(m,-D*.4,w-6,15);continue;}// straight from the ground, with a forecourt
+      last='pod';const pod=fl((led?24:18)+between(0,18)),q=put('podium',m,0,w-1.2,D,pod,{minD:24,minW:26});if(!q)continue;const [px,py]=to(q[0],q[1]);pods.push([px,py,z,pod,a]);
+      if(q[2]>84&&rnd()<.6){tower(fresh(T),q[0]-q[2]*.26,q[1],q[2]*.36,Math.min(42,q[3]*.7),h);tower(fresh(T),q[0]+q[2]*.26,q[1],q[2]*.34,Math.min(38,q[3]*.62),h*between(.45,.8));}
+      else tower(fresh(T),q[0]+between(-.1,.1)*q[2],q[1],Math.min(54,q[2]*between(.5,.72)),Math.min(46,q[3]*between(.6,.8)),h);}return;}
 
-  if(z==='neonward'){const c=drift(cx,cy,420,3),h=17+16*drift(cx,cy,600,4)+26*f;
-    if(L>90&&D>40&&rnd()<.12&&apart(cx,cy,900)){put('arcology',0,0,Math.min(L,150),D,fl(70+60*rnd()));return;}
-    walls('wall',h,D>60?20:Math.max(13,D*.36),{end:rnd()<.5?h*1.5:0,wild:.16,seg:42});
-    const r=rnd();if(D>34&&L>60&&r<.17+.2*c)tower('stilts',between(-.2,.2)*L,0,between(38,58),Math.min(34,D-6),between(75,130)+60*f,{lo:h+9});else if(D>40&&r<.26+.2*c)tower('plug',between(-.24,.24)*L,0,30,Math.min(28,D-12),between(80,150)+90*f);else if(r>.62&&D>46)yard(2);return;}
+  if(z==='neonward'){const c=drift(cx,cy,420,3),h=12+22*drift(cx,cy,340,4)+26*f,mix={wall:6,pile:2.2,graft:1.3,plug:.7,hall:.5};
+    if(L>90&&D>40&&roll<.07&&apart(cx,cy,900)){put('arcology',0,0,Math.min(L,150),D,fl(70+60*rnd()));return;}
+    if(roll<.13&&D>30&&L>60){put('hall',0,0,Math.min(L,130),D,between(15,21));return;}// a covered market as big as the block
+    if(roll<.2&&D>40){court(mix,h,15,{ends:{pile:2,wall:2}});return;}
+    both(mix,h,D>60?19:Math.max(12,D*.36),{wild:1.3,spike:4.4,gap:.1,lop:rnd()<.3?.35:0});
+    const r=rnd();if(D>34&&L>60&&r<.17+.2*c)tower('stilts',between(-.2,.2)*L,0,between(34,60),Math.min(34,D-6),between(70,150)+60*f,{lo:h*1.4+9});else if(D>40&&r<.3+.2*c)tower(fresh(['plug','pile','bundle','twist']),between(-.24,.24)*L,0,30,Math.min(28,D-12),between(70,160)+90*f);return;}
 
-  if(z==='velvet'){const h=14+6*drift(cx,cy,500,5);if(f>.42){const [k,t]=[cut(L,88),fl(24)];k.forEach(([u,w])=>{if(rnd()<.45)put('stone',u,0,w-1,D,fl(40+50*f));else{put('podium',u,0,w-1.2,D,t,{minD:24});tower(pickOf(['split','steps','crown','drum']),u,0,Math.min(40,w*.55),Math.min(36,D*.66),90+170*f*between(.6,1.1));}});return;}
-    if(L>90&&D>40&&rnd()<.05){put('terrace',0,0,Math.min(L,120),D,fl(52));return;}
-    walls('rows',h,14,{end:h*1.7,endKind:'wall',wild:.07});if(D>44&&rnd()<.35)yard(2);if(rnd()<.07&&D>40)tower(pickOf(['steps','crown']),between(-.2,.2)*L,0,30,Math.min(30,D-12),between(70,120));return;}
+  if(z==='velvet'){const h=13+7*drift(cx,cy,500,5);if(f>.42){for(const [u,w] of cut(L,between(70,104))){const r=rnd();if(r<.4)put(r<.12?'graft':'stone',u,0,w-1,D,fl(36+64*f*rnd()));else if(r<.48)lot(u,0,w-6,D-6);else{put('podium',u,0,w-1.2,D,fl(between(14,30)),{minD:24});tower(fresh(['split','steps','crown','drum','shard','fin','twist']),u,0,Math.min(44,w*between(.4,.62)),Math.min(36,D*.66),90+170*f*between(.4,1.25));}}return;}
+    if(L>80&&D>40&&roll<.05){put('terrace',0,0,Math.min(L,120),D,fl(between(36,60)));return;}
+    if(D>42&&roll<.11){put('dome',0,0,Math.min(L,D,74),Math.min(D,74),between(20,34));for(const e of [-1,1])if(L>130)put('rows',e*(L/2-15),0,28,D,fl(h),{flip:e>0});return;}// a winter garden under glass
+    if(D>30&&roll<.17){put('hall',0,0,Math.min(L,100),D,between(13,18));return;}
+    if(D>44&&roll<.42){court({rows:5,stone:1.2,wall:.8},h,13,{wild:.5});return;}
+    both({rows:8,stone:1,graft:.6,wall:1},h,14,{wild:.55,size:1.5,spike:2.6,gap:.05});if(rnd()<.08&&D>40)tower(fresh(['steps','crown','drum','twist','fin']),between(-.2,.2)*L,0,30,Math.min(30,D-12),between(60,130));return;}
 
-  if(z==='northwall'){const c=drift(cx,cy,1500,6),near=1-Math.min(1,Math.hypot(cx-xy([-73.915,40.825])[0],cy-xy([-73.915,40.825])[1])/7000);
-    if(f>.22&&D>34&&rnd()<.5){walls('wall',26+20*f,17,{end:70+60*f,endKind:'slab',wild:.1});return;}
-    if(c>.62&&D>50&&L>80&&near>.2){cut(L,46).forEach(([u,w])=>put('slab',u,0,15,D-10,fl(48+22*drift(cx,cy,900,7)),{turn:0}));yard(1);return;}
-    if(near>.42||c>.5){walls('wall',19+5*c,16,{end:rnd()<.3?28:0,wild:.09});if(rnd()<.2)yard(1);}else walls(c>.3?'rows':'houses',c>.3?10:7.5,c>.3?12:11,{seg:400,wild:.05});return;}
+  if(z==='northwall'){const c=drift(cx,cy,1500,6),near=1-Math.min(1,Math.hypot(cx-xy([-73.915,40.825])[0],cy-xy([-73.915,40.825])[1])/7000),low=near<.42&&c<.5;
+    if(f>.22&&D>34&&roll<.4){both({wall:4,slab:1,graft:1,pile:1.2},28+20*f,17,{spike:3});return;}
+    if(!low&&D>44&&L>70){
+      if(roll<.1){const k=fresh(['cross','ring','zig','slab']);for(const [u,w] of cut(L,between(62,96)))put(k,u,0,Math.min(w-8,56),Math.min(D-8,52),fl(between(34,92)),{minD:24});return;}
+      if(roll<.15){put('hulk',between(-.1,.1)*L,0,Math.min(L*.6,60),Math.min(D-8,44),between(34,70),{minD:20});lot(L*.38,0,L*.2,D-10);return;}
+      if(roll<.5){court({wall:5,graft:.5,pile:.5},19+7*c,15,{wild:.8,ends:{wall:3,slab:1,pile:.7}});return;}}
+    if(!low)both({wall:7,rows:2,pile:1,graft:.4,hall:.3},18+7*c,15,{spike:2.6,back:{rows:1,wall:1}});else both(c>.3?{rows:6,wall:1.2,houses:1}:{houses:6,rows:1},c>.3?10:7.5,12,{size:1.9,wild:.7,back:0});return;}
 
   if(z==='scrapwick'||z==='harborline'){const har=z==='harborline',c=drift(cx,cy,900,8);
-    if(f>.34){walls('wall',28+20*f,18,{end:120*f+40,endKind:'office'});if(D>44)tower(pickOf(har?['frame','drum']:['frame','split']),0,0,32,Math.min(32,D-10),70+190*f*between(.7,1.1));return;}
-    if(!har&&c<.36||har&&c<.24){walls('rows',11,13,{seg:120,wild:.08});return;}
-    for(const [u,w] of cut(L,between(52,82))){const r=rnd();if(D>72){for(const s of [-1,1])put(r<.62?'shed':r<.76?'containers':r<.88?'works':'shed',u,s*D/4,w-5,D/2-4,between(9,17),{flip:s>0});}else put(r<(har?.42:.6)?'shed':r<.82?'containers':r<.9?'works':'shed',u,0,w-5,D-3,between(9,18));}return;}
+    if(f>.34){both({wall:3,office:2,shed:1,graft:1},28+20*f,18,{spike:3});if(D>44)tower(fresh(har?['frame','drum','bundle','fin']:['frame','split','bundle','hulk']),0,0,34,Math.min(34,D-10),70+190*f*between(.5,1.2));return;}
+    if(!har&&c<.27||har&&c<.2){both({rows:5,wall:1.5,shed:1,pile:.7},11,13,{size:1.5,back:{shed:2,glass:1}});return;}
+    if(roll<(har?.012:.02)&&D>50&&L>60){const n=L>150?2:1;for(const [u] of cut(L,L/n))put('cool',u,0,Math.min(58,D-6),Math.min(58,D-6),between(48,86));return;}
+    const K=har?{shed:4,containers:3,tanks:1.6,works:1.2,glass:.8,hall:.6,...(wet()?{ship:3}:{})}:{shed:4,containers:1.6,tanks:1.5,works:1.4,hulk:.8,glass:1.3,pile:.5};
+    let u=-L/2;while(u<L/2-16){let w=rnd()<.25?between(86,130):between(30,72);if(L/2-u-w<26)w=L/2-u;const m=u+w/2;u+=w;if(rnd()<.12){lot(m,0,w-6,D-6);continue;}
+      const H=k=>k==='hulk'?between(26,58):k==='pile'?between(20,34):k==='tanks'?between(12,30):k==='glass'?7:k==='shed'&&rnd()<.14?between(24,38):between(8,18);
+      if(D>66&&rnd()<.75){const t=between(.38,.62);for(const e of [-1,1]){const k=one(K),q=e<0?t:1-t;put(k,m,e<0?-D/2+D*t/2:D/2-D*(1-t)/2,w-5,D*q-4,H(k),{flip:e>0});}}else{const k=one(K);put(k,m,0,w-5,D-3,H(k));}}return;}
 
   if(z==='grid'){const c=drift(cx,cy,2300,9),e=drift(cx,cy,1100,10);
-    if(f>.5&&D>34){cut(L,84).forEach(([u,w])=>{put('podium',u,0,w-1.2,D,17,{minD:20});tower(pickOf(['slab','frame','split','slab']),u,0,Math.min(44,w*.6),Math.min(30,D*.6),80+170*f*between(.7,1.1));});return;}
-    if(e>.74&&D>46&&L>90){// an estate: the same tall slabs in step, block after block
-      const h=fl(62+70*drift(cx,cy,1400,11));cut(L,62).forEach(([u])=>put('slab',u,0,16,D-8,h));put('podium',0,0,L*.86,9,9,{minD:6});yard(1);return;}
-    if(f>.2){walls('wall',18+26*f,17,{end:34+70*f,endKind:'slab',wild:.1});return;}
-    if(c>.5)walls('rows',c>.62?13:10.5,13,{seg:400,wild:.05,end:c>.62&&rnd()<.35?22:0,endKind:'wall'});else walls('houses',7.5,11.5,{seg:400,wild:.05});return;}
+    if(f>.5&&D>34){for(const [u,w] of cut(L,between(66,100))){if(rnd()<.15){lot(u,0,w-6,D-6);continue;}put('podium',u,0,w-1.2,D,fl(between(12,24)),{minD:20});tower(fresh(['slab','frame','split','bundle','zig','fin','drum']),u,0,Math.min(48,w*.6),Math.min(34,D*.66),80+170*f*between(.4,1.2));}return;}
+    if(e>.7&&D>46&&L>90){// estates. Every one has its own plan, and one block in it always breaks the pattern
+      const k=['slab','cross','ring','zig','slab','cross'][Math.floor(drift(cx,cy,430,21)*5.99)],h=34+74*drift(cx,cy,700,11);
+      if(roll<.12){lot(0,0,Math.min(L-10,80),D-10);return;}if(roll<.2){put('hall',0,0,Math.min(L,90),Math.min(D,46),15);return;}
+      const n=Math.max(1,Math.round(L/(k==='slab'?56:74)));for(const [u,w] of cut(L,L/n))if(rnd()<.9)put(k,u,between(-.08,.08)*D,k==='slab'?16:Math.min(w-10,k==='zig'?64:50),k==='slab'?D-8:k==='zig'?17:Math.min(D-8,50),fl(h*(rnd()<.2?between(1.4,1.9):between(.7,1.15))),{minD:k==='zig'?12:20,minW:12});return;}
+    if(f>.2){both({wall:5,graft:.8,slab:.6,pile:.6,office:.6},18+26*f,17,{spike:3});return;}
+    // one block in eight is something else, and a corner now and then stands up: that is what tells one street from the next
+    if(D>34&&L>54&&roll<.125){const q=roll/.125;if(q<.34){const k=fresh(['ring','cross','zig','slab','pile']),t=between(28,78);put(k,L>110?between(-.2,.2)*L:0,0,k==='slab'?17:Math.min(L-8,58),Math.min(D-6,k==='zig'?18:52),t,{minD:12,minW:14});if(L>110)lot(L*.36,0,L*.2,D-10);}
+      else if(q<.5)put('hall',0,0,Math.min(L,96),Math.min(D,46),between(12,17));else if(q<.62)put('glass',0,0,Math.min(L,90),D-8,7);else if(q<.7)put(fresh(['tanks','hulk','cool']),0,0,Math.min(L,58),Math.min(D,50),between(22,48),{minD:20});
+      else if(D>44)court({rows:4,wall:2,houses:1},c>.5?14:10,12,{wild:1.1,ends:{wall:2,slab:.6,pile:.8}});else lot(0,0,L-10,D-10);return;}
+    const o={size:1.7,wild:1.1,spike:3,back:0,lop:roll>.7?.3:0};if(roll>.86&&L>90){const e=roll>.93?1:-1;o.l=L-27;o.m=-e*13.5;put(one({wall:4,pile:1.4,graft:1}),e*(L/2-13),0,25,D,fl(between(18,42)),{minD:12});}
+    if(c>.5)both({rows:7,wall:c>.62?2.5:.9},c>.62?12:10,13,o);else both({houses:7,rows:1.6,wall:.3},7.5,11.5,o);return;}
 
-  /* the Verge */
-  {const wet=drift(cx,cy,1700,12);if(f>.3&&D>34){walls('wall',18,16,{end:50,endKind:'slab'});return;}if(wet<.38&&rnd()<.55){if(rnd()<.3)lot(0,0,40,24);return;}walls('houses',7,11,{seg:400,wild:.05});}
+  /* the Verge: what the sea left, and what grows there now */
+  {const sunk=drift(cx,cy,1700,12);if(f>.3&&D>34){both({wall:3,slab:1,hulk:.6},18,16,{spike:3});return;}
+    if(roll<.05&&D>30){put('mill',0,0,30,Math.min(30,D),between(52,88));return;}if(roll<.13&&D>30){put('glass',0,0,Math.min(L,90),D-6,7);return;}if(roll<.15&&D>34){put('ship',0,0,Math.min(L,76),Math.min(D,26),14);return;}if(roll<.17&&D>34){put('hulk',0,0,40,Math.min(34,D),between(20,44));return;}
+    if(sunk<.38&&rnd()<.55){if(rnd()<.3)lot(0,0,40,24);return;}both({houses:6,rows:.6,glass:.5},7,11,{size:2,wild:.6,gap:.12,back:0});}
 }
 /* find the blocks. Very big pieces of land have no streets drawn, so they get inner lanes of their own */
 {const lanes=(cells)=>{// cut a big piece into parts of about 190 by 95 metres, along the grid next to it
