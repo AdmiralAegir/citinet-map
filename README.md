@@ -67,7 +67,7 @@ The ✺ button switches the moving trains, ferries, traffic and city glow on or 
 
 ## 3D and routes
 
-The **3D** button switches the buildings on or off. If a device can't keep up, the map first draws a simpler city, and if that isn't enough it turns 3D and effects off for that visit. On a phone you can turn the city with two fingers; the compass turns it back.
+The **3D** button switches the buildings on or off. A phone starts with the buildings only; streets and small details follow when it keeps up, and go again when it doesn't. After a crash the next start draws less, buildings last; every hour it gets one step back. On a phone you can turn the city with two fingers; the compass turns it back.
 The yellow route button plans a trip between two places or points by car, transit, on foot or by AV, by day or at night. Known checkpoints and the minutes they add are in `data.js` under `checkpoints`.
 **Landmarks** are the `landmarks` list in `data.js`: a name, a spot, a tag and a short text. Each one has a 3D model in `tools/landmark-models.mjs`; one without a model gets a plain tower. Run `node tools/build-buildings.mjs` after adding or moving one.
 
