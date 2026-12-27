@@ -148,13 +148,13 @@ CN.pick3D=pt=>{if(!on||map.getZoom()<12.9)return null;const r=T.ray(pt);if(!r)re
   BOX.forEach((q,i)=>{const t=T.hit(r,q[0],q[1],q[2],q[3],q[4]*RAD,0,q[5]);if(t!==null&&t<best){best=t;out={b:i};}});return out;};
 CN.building=i=>{const q=BOX[i];return q&&{x:q[0],y:q[1],w:q[2],d:q[3],turn:q[4],h:q[5],zone:q[6],mega:q[7]==='mega',lon:B.o[0]+q[0]/MX,lat:B.o[1]+q[1]/MY};};
 CN.lightUp=b=>T.select(b&&{x:b.x,y:b.y,w:b.w,d:b.d,h:b.h,turn:b.turn*RAD},b?mix(col[b.zone],WHITE,.35):null);
-CN.T3=T;CN.origin=B.o;CN.count3D=()=>T.layer.drawn;CN.simpler=v=>{T.layer.lite=v;CN.around&&CN.around();map.triggerRepaint();};// for slow phones: no rooftop details or glow
+CN.T3=T;T.layer.phone=CN.phone;CN.origin=B.o;CN.count3D=()=>T.layer.drawn;
 
 /* the 3D switch */
 const btn=document.getElementById('b3d'),KEEP=['st-minor','st-major','st-exwy','st-flow','street-glow','sub','dist-pat'].filter(l=>map.getLayer(l)).map(l=>{const p=l==='dist-pat'?'fill-opacity':'line-opacity';return [l,p,map.getPaintProperty(l,p)];});
 // same opacity as before up to zoom 13.1, then down to (almost) nothing at 13.7
 const fade=(val,l)=>{const end=l==='sub'?.62:0,out=[];let last=null;for(let i=3;i<val.length;i+=2){if(val[i]<13.1){out.push(val[i],val[i+1]);last=val[i+1];}}return ['interpolate',['linear'],['zoom'],...out,13.1,last,13.7,end];};
-let on=false,streets=false;
+let on=false,streets=false,laid=false;
 function set(v,move,keep=true){on=v;btn.setAttribute('aria-pressed',String(v));T.show(v);
   ['marks','marks-big'].forEach(l=>map.setPaintProperty(l,'icon-opacity',v?['interpolate',['linear'],['zoom'],13.4,1,14,0]:1));// up close the model itself is the sign
   if(!v)CN.lightUp(null);
@@ -163,13 +163,16 @@ function set(v,move,keep=true){on=v;btn.setAttribute('aria-pressed',String(v));T
   map.setMaxPitch(v?65:0.01);if(move)map.easeTo({pitch:v&&map.getZoom()>10.9?52:0,bearing:CN.BEARING,duration:700});if(keep)try{localStorage.setItem('cn-3d',v?'1':'0');}catch(_){}
   map.dragRotate[v?'enable':'disable']();map.touchPitch[v?'enable':'disable']();map.touchZoomRotate[v?'enableRotation':'disableRotation']();}
 btn.hidden=false;btn.onclick=()=>set(!on,true);
+/* stage 0: buildings, 1: also the streets, 2: also everything small. See pace() in index.html */
+CN.most=CN.light>1?0:CN.light?1:2;CN.stage=0;CN.setStage=n=>{const was=streets;CN.stage=n;T.layer.bare=n<1;T.layer.lite=n<2;streets=n>0&&laid;if(was!==streets)set(on,false,false);try{n?localStorage.setItem('cn-stage',n):localStorage.removeItem('cn-stage');}catch(_){}CN.around&&CN.around();map.triggerRepaint();};
 let want=true;try{want=localStorage.getItem('cn-3d')!=='0';}catch(_){}
-if(CN.light>1)want=false;
-set(want,want,CN.light<2);
-if(CN.light){const c=document.getElementById('modechip');if(c){c.textContent=CN.light>1?'FLAT MAP AFTER A CRASH · 3D IS UNDER LAYERS':'LIGHTER CITY AFTER A CRASH';c.classList.add('on');setTimeout(()=>c.classList.remove('on'),6000);}T.layer.lite=CN.light>1;}
+if(CN.light>4)want=false;T.layer.few=CN.light>3;
+CN.setStage(CN.phone?0:CN.most);set(want,want,CN.light<5);
+btn.addEventListener('click',()=>{try{if(on&&CN.light>4)localStorage.setItem('cn-less',4);}catch(_){}});// asked for the buildings back: start with them next time too
+if(CN.light){const c=document.getElementById('modechip');if(c){c.textContent=['','FEWER DETAILS AFTER A CRASH','BUILDINGS ONLY AFTER A CRASH','BUILDINGS ONLY AFTER A CRASH','LARGE BUILDINGS ONLY AFTER A CRASH','FLAT MAP AFTER A CRASH · 3D IS UNDER LAYERS'][CN.light];c.classList.add('on');setTimeout(()=>c.classList.remove('on'),6000);}}
 CN.set3D=set;CN.is3D=()=>on;
 // the buildings stand; now lay the streets, squares and waterfront between them, in the background
-if(window.CITINET_GROUND){CN.laying=true;CN.streets3D=new Promise(ok=>setTimeout(ok,250)).then(()=>window.CITINET_GROUND(CN,T,{ZONE,board,near,mix,dice,BOX,STEEL,RUST,GREEN,RED})).then(n=>{streets=true;set(on,false,false);return n;}).catch(e=>console.warn('CitiNet: streets off',e)).finally(()=>{CN.laying=false;});}
+if(window.CITINET_GROUND){CN.laying=true;CN.streets3D=new Promise(ok=>setTimeout(ok,250)).then(()=>window.CITINET_GROUND(CN,T,{ZONE,board,near,mix,dice,BOX,STEEL,RUST,GREEN,RED})).then(n=>{laid=true;CN.setStage(CN.stage);return n;}).catch(e=>console.warn('CitiNet: streets off',e)).finally(()=>{CN.laying=false;});}
 // the whole city reads better flat; tilt comes back when you zoom in
 let auto=false;map.on('zoomend',e=>{if(!on||auto)return;const z=map.getZoom(),p=map.getPitch();if((z<10.9&&p>5)||(z>=11.4&&p<5)){auto=true;map.easeTo({pitch:z<10.9?0:52,duration:500});map.once('moveend',()=>auto=false);}});
 const needle=document.getElementById('needle'),compass=needle.closest('.compass');

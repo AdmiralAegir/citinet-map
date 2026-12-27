@@ -29,14 +29,14 @@ function raised(q){const {a,b,len,z,k,f,pi}=q,c=lit(z),turn=Math.atan2(b[1]-a[1]
   e.box(0,0,len+7,15,lift,lift+1.8,[50,56,68],'deck',{lod:1,lit:c,seed:(f*13+pi)%255});for(const v of [-7.7,7.7])e.box(0,v,len+3,.7,lift+.4,lift+2.6,STEEL,NEON,{lod:3,lit:c,power:.5});
   for(let u=-len/2+12,i=0;u<len/2;u+=42,i++){e.box(u,0,2.6,7,0,lift,[46,52,62],'flat',{lod:2,ty:1.7});if(i%3===0)e.pool(u,0,17,c,.22);}}
 function pave(q){const {a,b,z,k,run,f}=q,c=lit(z);if(q.up){if(!z&&k!=='bridge')T.strip(a,b,24,0,c,run);else if(z)T.strip(a,b,30,10,c,run,.3);return;}
-  const h=q.h;if(z)T.strip(a,b,(h+44)*2,11,c,run,f%89);T.strip(a,b,(h+3)*2,0,c,run);T.strip(a,b,h*2,k==='major'?2:1,c,run,f%97);}
+  const h=q.h;T.strip(a,b,(h+3)*2,0,c,run);T.strip(a,b,h*2,k==='major'?2:1,c,run,f%97);}
 /* crossings: where an avenue meets another street */
 function crossings(key){const done=new Set(),out=[];for(const r of byKey.get(key)||[]){if(r.k!=='major'||!r.z)continue;const dx=r.b[0]-r.a[0],dy=r.b[1]-r.a[1],n=Math.max(1,Math.ceil(r.len/60)),s=new Set();for(let i=0;i<=n;i++)s.add(RK(r.a[0]+dx*i/n,r.a[1]+dy*i/n));
   s.forEach(k=>(at.get(k)||[]).forEach(q=>{if(q===r)return;const ex=q.b[0]-q.a[0],ey=q.b[1]-q.a[1],w=dx*ey-dy*ex;if(Math.abs(w)<r.len*q.len*.75)return;const t=((q.a[0]-r.a[0])*ey-(q.a[1]-r.a[1])*ex)/w,u=((q.a[0]-r.a[0])*dy-(q.a[1]-r.a[1])*dx)/w,m=6/r.len,v=6/q.len;if(t<-m||t>1+m||u<-v||u>1+v)return;
     const x=r.a[0]+dx*t,y=r.a[1]+dy*t,ix=Math.round(x/30),iy=Math.round(y/30);for(let i=-1;i<2;i++)for(let j=-1;j<2;j++)if(done.has((ix+i)*1e5+iy+j))return;done.add(ix*1e5+iy);out.push({x,y,r,q});}));}return out;}
 
 /* ---------- street life ---------- */
-const tree=(b,u,v,s,c,lod=2)=>{b.box(u,v,.7*s,.7*s,0,3*s,[58,44,36],'flat',{lod});b.drum(u,v,2.7*s,2.4*s,5.4*s,c,'green',{lod,tx:.75,ty:.75});b.drum(u,v,2*s,5.2*s,8*s,mix(c,[70,120,90],.25),'green',{lod,tx:.15,ty:.15});};
+const tree=(b,u,v,s,c,lod=2)=>{b.box(u,v,.7*s,.7*s,0,3*s,[58,44,36],'flat',{lod});b.drum(u,v,2.7*s,2.2*s,7.6*s,c,'green',{lod,tx:.35,ty:.35});};
 const TREE=[34,66,50],string=(b,u,h,c,z)=>{b.beam(u,-h,z,u,0,z-1.6,.35,STEEL,{style:NEON,lit:c,power:.95,lod:2});b.beam(u,0,z-1.6,u,h,z,.35,STEEL,{style:NEON,lit:c,power:.95,lod:2});};
 const post=(b,u,v,c)=>{b.box(u,v,.45,.45,0,8.6,STEEL,'flat',{lod:4});b.box(u,v-Math.sign(v)*1.3,.7,2.8,8.4,8.8,STEEL,NEON,{lit:c,lod:4});};
 const LAMP=[255,196,130];
@@ -99,10 +99,10 @@ const lay={
   d:k=>T.square('d'+k,k,only=>{only(SMALL);CN.details(k);(byKey.get(k)||[]).forEach(q=>q.up&&raised(q));only(ALL);(byKey.get(k)||[]).forEach(q=>q.up||live(q));crossings(k).forEach(rings);(lots.get(k)||[]).forEach(l=>lot(l,false));trees((k%1000-500)*S,(Math.floor(k/1000)-500)*S,S);})
 };
 // how much may be kept at once. A phone gets less: it has less memory, and a smaller screen to fill
-const small=Math.min(innerWidth,innerHeight)<700,ROOM=CN.light?{g:14,d:3}:{g:small?26:60,d:small?6:18},REACH={g:small?6500:9000,d:small?2200:3600};let busy=false,again=false;
+const small=Math.min(innerWidth,innerHeight)<700,ROOM=small||CN.phone?{g:18,d:4}:{g:60,d:18},REACH={g:small?5000:9000,d:small?1900:3600};let busy=false,again=false;
 async function around(){if(busy){again=true;return;}busy=true;
   try{do{again=false;const z=map.getZoom(),on=CN.is3D(),want=[];
-      if(on&&z>=13.7&&!T.layer.lite)T.around(REACH.d/2**Math.max(0,z-15)).slice(0,ROOM.d).forEach(k=>want.push('d'+k));if(on&&z>=12.9)T.around(REACH.g/2**Math.max(0,z-14.5)).slice(0,ROOM.g).forEach(k=>want.push('g'+k));
+      if(on&&z>=13.7&&!T.layer.lite)T.around(REACH.d/2**Math.max(0,z-15)).slice(0,ROOM.d).forEach(k=>want.push('d'+k));if(on&&z>=12.9&&!T.layer.bare)T.around(REACH.g/2**Math.max(0,z-14.5)).slice(0,ROOM.g).forEach(k=>want.push('g'+k));
       want.sort((a,b)=>(a[0]==='g'?0:1)-(b[0]==='g'?0:1));const W=new Set(want);
       // throw away what is out of sight as soon as there is too much
       for(const t of ['g','d']){const have=[...T.squares.keys()].filter(q=>q[0]===t&&!W.has(q)),keep=on?Math.max(0,Math.round(ROOM[t]*1.25)-want.filter(q=>q[0]===t).length):0;have.slice(0,Math.max(0,have.length-keep)).forEach(T.drop);}

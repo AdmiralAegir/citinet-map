@@ -432,15 +432,16 @@ const patFC={type:'FeatureCollection',features:G.districts.features.filter(f=>(D
 
 /* ---------- map ---------- */
 let map;
-/* safety net: a phone that runs out of memory closes the page without a word. The page leaves a note while it is on screen; if the note
-   is still there at the next start, the map crashed, and it comes back lighter (1: fewer details, 2: no 3D). After a day it tries in full again */
+/* safety net: a phone that runs out of memory closes the page without a word. The page leaves a note while it is on screen, with how much
+   it was drawing; if the note is still there at the next start, the map crashed. It then comes back with one thing less, and the buildings go last:
+   1 no small details, 2 no 3D streets, 3 fewer pixels, 4 only the larger buildings, 5 the flat map. Every hour it gets one step back */
 const store={get(k){try{return +localStorage.getItem(k)||0;}catch(_){return 0;}},set(k,v){try{v?localStorage.setItem(k,v):localStorage.removeItem(k);}catch(_){}}};
-const crashed=()=>{store.set('cn-crash',Math.min(2,store.get('cn-crash')+1));store.set('cn-crash-at',Date.now());};
-{const t=store.get('cn-alive');if(t&&Date.now()-t<6e5)crashed();else if(Date.now()-store.get('cn-crash-at')>864e5)store.set('cn-crash',0);
- const alive=()=>store.set('cn-alive',document.hidden?0:Date.now());alive();setInterval(alive,2e4);document.addEventListener('visibilitychange',alive);addEventListener('pagehide',()=>store.set('cn-alive',0));}
-const LIGHT=store.get('cn-crash');
+const crashed=()=>{store.set('cn-less',Math.min(5,Math.max(store.get('cn-less')+1,3-store.get('cn-stage'))));store.set('cn-less-at',Date.now());};
+{const t=store.get('cn-on');if(t&&Date.now()-t<3e5)crashed();else if(store.get('cn-less')){const h=Math.floor((Date.now()-store.get('cn-less-at'))/36e5);if(h){store.set('cn-less',Math.max(0,store.get('cn-less')-h));store.set('cn-less-at',Date.now());}}
+ const alive=()=>store.set('cn-on',document.hidden?0:Date.now());alive();setInterval(alive,5e3);document.addEventListener('visibilitychange',alive);addEventListener('pagehide',()=>store.set('cn-on',0));}
+const LIGHT=store.get('cn-less'),PHONE=Math.min(innerWidth,innerHeight)<700||navigator.maxTouchPoints>1;
 try{map=new maplibregl.Map({
-  container:'map', canvasContextAttributes:{antialias:devicePixelRatio<2}, pixelRatio:Math.min(devicePixelRatio||1,LIGHT?1.5:2), bearing:BEARING, center:CORE_C, zoom:coreZoom(),
+  container:'map', canvasContextAttributes:{antialias:devicePixelRatio<2}, pixelRatio:Math.min(devicePixelRatio||1,LIGHT>3?1:LIGHT>2?1.25:LIGHT?1.5:2), bearing:BEARING, center:CORE_C, zoom:coreZoom(),
   maxBounds:[[-74.55,40.33],[-73.45,41.08]], minZoom:9, maxZoom:18.5, dragRotate:false, pitchWithRotate:false, touchPitch:false,
   cooperativeGestures:embedded, attributionControl:false, renderWorldCopies:false,
   locale:{'CooperativeGesturesHandler.WindowsHelpText':'CTRL + SCROLL TO ZOOM THE MAP','CooperativeGesturesHandler.MacHelpText':'⌘ + SCROLL TO ZOOM THE MAP','CooperativeGesturesHandler.MobileHelpText':'USE TWO FINGERS TO MOVE THE MAP'},
@@ -550,8 +551,8 @@ map.on('load',async()=>{
 });
 
 /* ---------- 3D city and routes: separate files, loaded once the map is up ---------- */
-const CN={map,D,G,places:D.places,esc,BEARING,intercept:null,light:LIGHT};
-map.getCanvas().addEventListener('webglcontextlost',()=>{crashed();store.set('cn-alive',0);setTimeout(()=>location.reload(),300);});
+const CN={map,D,G,places:D.places,esc,BEARING,intercept:null,light:LIGHT,phone:PHONE};
+map.getCanvas().addEventListener('webglcontextlost',()=>{crashed();store.set('cn-on',0);setTimeout(()=>location.reload(),300);});
 function addExtras(){
   Object.assign(CN,{visible:pad,select,togglePop,openDrawer,pad:padFit,drawer,dbody,crumb,reset:()=>{clearSel();setHash('');}});window.__cn=CN;CN.selected=()=>cur;map.on('rotate',()=>document.body.classList.toggle('turned',Math.abs(((map.getBearing()-BEARING)%360+540)%360-180)>4));
   const js=u=>new Promise((ok,no)=>{const e=document.createElement('script');e.src=u;e.onload=ok;e.onerror=no;document.head.appendChild(e);});
@@ -797,20 +798,19 @@ function setupAnim(){
   D.ferries.forEach(f=>{const L=prepLine(f.path.map(p=>[p[1],p[0]]));for(let i=0;i<2;i++)boats.push({L,o:L.len*i/2,v:22+Math.random()*6,pingpong:true});});
   map.on('movestart',()=>moving=true); map.on('moveend',()=>moving=false);
   // performance guard: if the machine can't keep up, switch effects off once (the FX button turns them back on)
-  if(!/[?&]fx=1/.test(location.search)&&!reduceMotion){setTimeout(()=>speedCheck(0),5000);// and once more close to the ground, where there is most to draw
-    const close=()=>{if(map.getZoom()<14.6)return;map.off('moveend',close);setTimeout(()=>speedCheck(0),1500);};map.on('moveend',close);}
+  if(!/[?&]fx=1/.test(location.search)){setTimeout(pace,PHONE?1500:4000);map.on('moveend',()=>setTimeout(pace,400));}
   requestAnimationFrame(tickAnim);
 }
-// too slow? First a simpler 3D city, then no 3D and no effects. The buttons bring them back
-// step 0: fewer pixels, step 1: a simpler city, step 2: no 3D and no effects
-function speedCheck(step){if(CN.laying||moving||document.hidden)return void setTimeout(()=>speedCheck(step),1500);let n=0;const t0=performance.now();
-  const next=()=>{n++;if(moving)return void setTimeout(()=>speedCheck(step),1500);if(performance.now()-t0<1500)return void map.triggerRepaint();map.off('render',next);const fps=n/(performance.now()-t0)*1000;if(fps>=[26,22,11][step])return;const has3D=CN.is3D&&CN.is3D();
-    const say=t=>{const c=$('modechip');if(curFaction)return;c.textContent=t;c.style.borderColor='';c.classList.add('on');setTimeout(()=>{if(!curFaction)c.classList.remove('on');},6000);};
-    if(step===0){if(map.getPixelRatio()>1.4)map.setPixelRatio(1.4);return void setTimeout(()=>speedCheck(1),1200);}
-    if(step===1&&has3D){CN.simpler(true);return void setTimeout(()=>speedCheck(2),1200);}
-    if(step===1&&!has3D&&fps>=11)return;
-    fxOn=false;applyFx();if(has3D)CN.set3D(false,true,false);say(has3D?'3D AND EFFECTS PAUSED FOR SPEED · TURN THEM ON UNDER LAYERS':'EFFECTS PAUSED FOR SPEED · TURN THEM ON UNDER LAYERS');};
-  map.on('render',next);map.triggerRepaint();}
+/* how much can this device draw? The city has three stages: 0 buildings, 1 also the streets, 2 also everything small.
+   A phone starts at 0 and gets the next stage only when it easily keeps up; any device goes back a stage when it can't. The buildings always stay */
+let pacing=false,fewer=false;const shown={};
+const frames=()=>new Promise(ok=>{let n=0;const t0=performance.now(),next=()=>{n++;const t=performance.now()-t0;if(moving||document.hidden||t>=900){map.off('render',next);ok(moving||document.hidden?0:n/t*1000);}else map.triggerRepaint();};map.on('render',next);map.triggerRepaint();setTimeout(()=>{map.off('render',next);ok(0);},6000);});
+async function pace(){if(pacing||moving||document.hidden||!CN.setStage||!CN.is3D()||curFaction)return;const z=map.getZoom(),has=z<12.9?0:z<13.7?1:2,key=z<15.3?has:3;pacing=true;// what there is to draw at this height
+  try{for(;;){if(CN.laying)await new Promise(ok=>setTimeout(ok,600));if(CN.laying)continue;const at=Math.min(CN.stage,has);if(shown[key]===at&&!(at<has&&CN.stage<CN.most))return;
+      const fps=await frames();if(!fps)return;
+      if(fps<(at?21:14)){if(!fewer&&map.getPixelRatio()>1.4){fewer=true;map.setPixelRatio(1.4);}else if(at){CN.most=at-1;CN.setStage(at-1);}else{if(fxOn&&fps<9){fxOn=false;applyFx();}shown[key]=at;return;}}
+      else{shown[key]=at;if(at>=has||CN.stage>=CN.most||fps<27)return;CN.setStage(CN.stage+1);await CN.around();}
+      await new Promise(ok=>setTimeout(ok,500));}}finally{pacing=false;}}
 let lastTouch=performance.now();['pointerdown','pointermove','wheel','keydown','touchstart'].forEach(e=>addEventListener(e,()=>{lastTouch=performance.now();},{passive:true,capture:true}));
 let inGL=false,lastSet=0;const EMPTY=()=>['trains','boats'].forEach(s=>map.getSource(s).setData({type:'FeatureCollection',features:[]})),sail=(b,t)=>{const d=(b.o+b.v*t)%(2*b.L.len);return d>b.L.len?2*b.L.len-d:d;};
 function glMovers(){const c3=c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16)/255),A=[...trains.map(q=>({q,c:c3(q.c),s:1})),...boats.map(q=>({q,c:[.8,.95,1],s:0}))],d=new Float32Array(A.length*16),o=CN.origin;
