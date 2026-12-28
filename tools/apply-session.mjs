@@ -14,7 +14,7 @@ import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const TYPES = ['civic','media','corp','market','club','bar','food','landmark','sanctuary','clinic','street','retail','industrial',
+const TYPES = ['civic','media','corp','market','club','bar','food','landmark','garden','school','arena','hotel','clinic','street','retail','industrial',
   'business','workshop','ripperdoc','courier','harbor','transit','residential','shop','water'];
 
 /* ---------- load the map files ---------- */

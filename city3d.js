@@ -194,7 +194,7 @@ CN.building=i=>{const q=BOX[i];return q&&{x:q[0],y:q[1],w:q[2],d:q[3],turn:q[4],
 CN.lightUp=b=>T.select(b&&{x:b.x,y:b.y,w:b.w,d:b.d,h:b.h,turn:b.turn*RAD},b?mix(col[b.zone],WHITE,.35):null);
 CN.T3=T;T.layer.phone=CN.phone;CN.origin=B.o;CN.count3D=()=>T.layer.drawn;
 
-/* the 3D switch */
+/* the 3D switch. If the map is still flying to a shared link, the tilt waits: it would stop the flight halfway */
 const btn=document.getElementById('b3d'),KEEP=['st-minor','st-major','st-exwy','st-flow','street-glow','sub','dist-pat'].filter(l=>map.getLayer(l)).map(l=>{const p=l==='dist-pat'?'fill-opacity':'line-opacity';return [l,p,map.getPaintProperty(l,p)];});
 // same opacity as before up to zoom 13.1, then down to (almost) nothing at 13.7
 const fade=(val,l)=>{const end=l==='sub'?.62:0,out=[];let last=null;for(let i=3;i<val.length;i+=2){if(val[i]<13.1){out.push(val[i],val[i+1]);last=val[i+1];}}return ['interpolate',['linear'],['zoom'],...out,13.1,last,13.7,end];};
@@ -204,7 +204,7 @@ function set(v,move,keep=true){on=v;btn.setAttribute('aria-pressed',String(v));T
   if(!v)CN.lightUp(null);
   // the drawn street lines hand over to the 3D streets as you zoom in
   KEEP.forEach(([l,prop,val])=>map.setPaintProperty(l,prop,v&&streets?fade(val,l):val));
-  map.setMaxPitch(v?65:0.01);if(move)map.easeTo({pitch:v&&map.getZoom()>10.9?52:0,bearing:CN.BEARING,duration:700});if(keep)try{localStorage.setItem('cn-3d',v?'1':'0');}catch(_){}
+  map.setMaxPitch(v?65:0.01);if(move){const tilt=()=>map.easeTo({pitch:on&&map.getZoom()>10.9?52:0,bearing:CN.BEARING,duration:700});map.isMoving()?map.once('moveend',tilt):tilt();}if(keep)try{localStorage.setItem('cn-3d',v?'1':'0');}catch(_){}
   map.dragRotate[v?'enable':'disable']();map.touchPitch[v?'enable':'disable']();map.touchZoomRotate[v?'enableRotation':'disableRotation']();}
 btn.hidden=false;btn.onclick=()=>set(!on,true);
 /* stage 0: buildings, 1: also the streets, 2: also everything small. See pace() in index.html */

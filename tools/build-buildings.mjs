@@ -56,13 +56,27 @@ const LM={
   'the-intrepid':[[0,0,236,27,M,0,12,'m'],[126,0,20,14,M,0,12,'m'],[0,0,262,38,M,12,15,'k'],[0,0,240,.9,M,15,15.5,'w'],[-30,-14,46,9,M,15,29,'m'],[-34,-14,24,8,M,29,40,'m'],[-34,-14,24.6,8.6,M,36,37.2,'o'],[-34,-14,3,3,M,40,62,'m'],[-34,-14,12,2,M,54,55.4,'w'],[-104,25,18,13,M,9,11,'m'],[0,-13.8,190,.8,M,6,9.5,'o'],[0,13.8,190,.8,M,6,9.5,'o'],...[[-84,7],[-52,8],[12,7],[44,-6],[80,5]].flatMap(([u,v])=>[[u,v,13,6,M,15,18.4,'k'],[u,v,13.4,1,M,16,16.8,'w']]),...[-112,-8,64,112].map(u=>[u,17,1.4,1.4,M,15,29,'w'])],
   'corrigans':[[-19,0,25,44,M,0,58,'s'],[19,0,25,44,M,0,66,'s'],[0,0,13,42,M,0,20,'s'],[0,-21.4,6,.8,M,3,8,'o']],
   'sunset-lanes':[[0,0,40,24,20,0,8,'b'],[0,0,41,25,20,8,9,'m'],[-9,-12.5,14,.8,20,1,5,'w'],[13,-12.5,5,.8,20,0,4,'o'],[13,-17,8,8,20,0,1,'o']],
+  'stitchcraft':[[0,0,40,26,20,0,22,'s'],[0,0,41,27,20,22,24,'m'],[0,-13.4,30,.8,20,1,8,'w'],[0,-13.4,34,.8,20,11,19,'o']],
+  // rows of vehicles on an open lot, a hut and light masts
+  'switchs-lot':[[0,0,84,56,20,0,1,'k'],[-34,20,12,9,20,1,8,'b'],[-34,20,13,10,20,8,9,'o'],...[-18,-4,10,24].flatMap(v=>[...Array(8)].map((_,i)=>[-22+i*7.6+(v>20?8:0),v-4,3,6.4,20,1,3.6,['m','r','w','k','n'][(i*3+v+18)%5]])).filter(b=>b[0]<38),...[-40,40].flatMap(u=>[-26,26].map(v=>[u,v,1.4,1.4,20,1,20,'w']))],
+  'plasma-0-60':[[0,0,24,18,M,0,12,'k'],[0,0,25,19,M,12,14,'a'],[0,-9.4,20,.8,M,1,10,'w'],[0,0,7,7,M,14,30,'w']],
+  // a gallery floor of glass under a plain white cube
+  'baptiste':[[0,0,34,28,M,0,12,'w'],[0,0,40,32,M,12,46,'s'],[0,0,41,33,M,28,29,'o'],[0,-16.4,6,.8,M,14,44,'o'],[0,0,26,20,M,46,50,'k']],
+  'the-anvil':[['o',0,0,72,0,0,8,'k'],['o',0,0,66,0,8,34,'m',1.16],['o',0,0,78,68,34,38,'r'],['o',0,0,74,0,34,50,'k',.7],['o',0,0,40,33,50,53,'r'],...[...Array(12)].map((_,i)=>{const a=i*Math.PI/6;return [Math.cos(a)*76,Math.sin(a)*76,5,5,0,0,46,'m'];})],
+  // hotel and casino on legs above the high water, two leaning wings and a crown of light
+  'the-marquess':[...[-36,-12,12,36].flatMap(u=>[-16,16].map(v=>[u,v,6,6,0,0,14,'s'])),[0,0,92,48,0,14,36,'k'],[0,0,95,51,0,18,20,'o'],[0,0,95,51,0,33,36,'o'],[-20,0,28,30,0,36,168,'b'],[20,0,28,30,0,36,204,'b'],...[60,90,120,150].flatMap(z=>[[-20,0,29.4,31.4,0,z,z+2,'o'],[20,0,29.4,31.4,0,z,z+2,'o']]),[20,0,29.4,31.4,0,180,182,'o'],[0,0,14,18,0,100,112,'w'],[-20,0,32,34,0,168,174,'o'],[20,0,32,34,0,204,212,'o'],[20,0,10,10,0,212,236,'o']],
+  // six open glass decks, a car on every one
+  'halden-motors':[...[0,8,16,24,32,40].flatMap((z,i)=>[[0,0,58,30,M,z,z+1.4,'w'],[-18+(i*13)%36,-9,4.6,9,M,z+1.4,z+3.6,['r','o','m','n','w','r'][i]],[2+(i*17)%22,6,4.6,9,M,z+1.4,z+3.6,['m','w','r','o','n','m'][i]]]),[0,2,54,22,M,1,46,'k'],[24,13,8,8,M,0,54,'m'],[0,0,59,31,M,48,50,'w']],
+  'hotel-mirabel':[[0,0,30,24,M,0,48,'b'],[0,0,31,25,M,0,6,'k'],...[...Array(11)].map((_,i)=>[((i*7)%3-1)*8,-12.6,7,1.4,M,7+i*3.7,9.6+i*3.7,['h','o','a','r'][i%4]]),[0,0,31.4,25.4,M,48,51,'h'],[0,0,9,9,M,51,60,'h',.2]],
+  'silvercup':[[-34,0,60,64,20,0,22,'s'],[34,0,60,64,20,0,22,'s'],[-34,0,61,65,20,22,23.4,'m'],[34,0,61,65,20,22,23.4,'m'],...[-34,34].flatMap(u=>[-16,16].map(v=>[u,v,40,5,20,23.4,26,'w'])),[-34,-32.8,22,1.2,20,0,16,'o'],[34,-32.8,22,1.2,20,0,16,'k'],[0,26,12,12,20,0,62,'b'],[0,26,13,13,20,58,62,'o']],
+  'concourse-bail':[[0,0,22,18,30,0,15,'s'],[0,0,23,19,30,15,16.4,'m'],[0,-9.4,16,.8,30,1,5,'w'],[0,-10,2,2,30,7,14,'r']],
+  // white villas on floats around a central pier, a gatehouse and a fence of lights
+  'tidewater':[[0,0,190,5,0,0,2.4,'s'],...[-75,-45,-15,15,45,75].flatMap((u,i)=>[-24,24].flatMap(v=>[[u,v,22,24,0,0,2,'s'],[u,v,16,16,0,2,8,'w'],[u+(i%2?2:-2),v,12,12,0,8,13,'k'],[u,v*1.4,8,3,0,2,2.6,'g'],[u,v/2.4,2.4,14,0,0,1.8,'s']])),[-104,0,16,14,0,0,9,'w'],[-104,0,17,15,0,9,10,'o'],...[-90,-54,-18,18,54,90].flatMap(u=>[-46,46].map(v=>[u,v,1.2,1.2,0,0,9,'o']))],
   'club-dawn':[...tiers(62,62,330,5),[0,0,16,16,M,330,400,'w'],[0,0,5,5,M,400,470,'a']],
   'house-of-vanta':[[0,0,95,46,M,0,44,'k'],[0,0,98,50,M,44,48,'a'],[-30,17,18,18,M,0,96,'k'],[30,-17,18,18,M,0,96,'k'],[-30,17,20,20,M,96,100,'w'],[30,-17,20,20,M,96,100,'w'],[0,0,60,14,M,48,66,'a']],
   'civic-steps':[[0,0,110,80,M,0,5,'w'],[0,0,96,66,M,5,10,'b'],[0,0,80,50,M,10,42,'w'],[0,0,86,56,M,42,48,'a']],
   'records-hall':[[0,0,86,58,M,0,8,'w'],[0,0,72,44,M,8,46,'b'],[0,0,78,50,M,46,52,'w'],[0,0,26,26,M,52,150,'b'],[0,0,30,30,M,150,155,'a']],
-  'canyon':[...tiers(56,50,420,4)],
   'crowngate':[[0,0,120,70,M,0,16,'w'],[0,0,124,74,M,16,20,'a'],[-34,0,40,46,M,20,560,'b'],[34,0,40,46,M,20,480,'b'],[0,0,40,16,M,300,316,'a'],[-34,0,43,49,M,560,566,'w'],[34,0,43,49,M,480,486,'w']],
-  'enclaves':[[0,0,110,90,M,0,16,'k'],[0,0,114,94,M,16,19,'a'],[-30,0,26,40,M,0,230,'b'],[30,0,26,40,M,0,190,'b'],[-30,0,29,43,M,226,230,'a'],[30,0,29,43,M,186,190,'a']],
   'lifeline':[[0,0,64,52,M,0,230,'b'],[0,0,80,80,M,230,236,'w'],[0,0,30,8,M,236,240,'c'],[0,0,8,30,M,236,240,'c']],
   'winter-garden':[[0,0,90,60,M,0,18,'g'],[0,0,60,40,M,18,30,'g']],
   'orchid-hq':[...tiers(70,60,360,3,45),[0,0,20,20,45,360,430,'w']],
@@ -83,14 +97,14 @@ const LM={
 };
 // the numbers above are along and across the street, so turn them with the building
 for(const [id,m] of Object.entries(LM))if(id!=='redline-wharf')m.forEach(b=>{if(b[0]!=='o'&&(b[0]||b[1])){const t=b[4]*Math.PI/180;[b[0],b[1]]=[b[0]*Math.cos(t)-b[1]*Math.sin(t),b[0]*Math.sin(t)+b[1]*Math.cos(t)];}});
-const H0={corp:220,clinic:30,club:36,bar:24,food:14,civic:36,media:60,workshop:16,ripperdoc:16,residential:26,industrial:20,sanctuary:16};
+const H0={corp:220,clinic:30,club:36,bar:24,food:14,civic:36,media:60,workshop:16,ripperdoc:16,residential:26,industrial:20};
 const landmarks={};
 const r1=v=>typeof v!=='number'?v:Math.abs(v)<3?Math.round(v*100)/100:Math.round(v*10)/10;
 /* the block grid at a spot: the direction of the closest street, 0 to 90 degrees */
 const cell=(x,y)=>Math.floor((y-Y0)/R)*W+Math.floor((x-X0)/R);
 const gridAt=(x,y)=>{const n=new Map();for(let r=0;r<=60;r+=10)for(let a=0;a<16;a++){const t=ang[cell(x+Math.cos(a*Math.PI/8)*r,y+Math.sin(a*Math.PI/8)*r)];if(t>=0){const k=Math.round(t/20)%45,o=n.get(k)||[0,0];o[0]+=1/(1+r/20);o[1]=t/10;n.set(k,o);}}let best=[0,null];n.forEach(o=>{if(o[0]>best[0])best=o;});return best[1];};
 /* set a model down properly: turned with the streets around it, and moved off the street into its own block */
-const FREE=/bridge|intrepid|verrazzano|statue|governors|embers|skyport|laguardia|fresh-kills|the-third|unisphere|wonder|navy-yard|wall-line|overgrid|redline|blackwater|breakers|vessel|washington-arch|flatiron/,shift=[];
+const FREE=/bridge|intrepid|tidewater|verrazzano|statue|governors|embers|skyport|laguardia|fresh-kills|the-third|unisphere|wonder|navy-yard|wall-line|overgrid|redline|blackwater|breakers|vessel|washington-arch|flatiron/,shift=[];
 const OLD=new Set((D.landmarks||[]).filter(l=>l.built==='old').map(l=>l.id));// real landmarks stay where they really are
 function settle(id,m,x,y){if(FREE.test(id))return [m,x,y];
   const main=m.reduce((a,b)=>b[0]!=='o'&&(!a||b[2]*b[3]>a[2]*a[3])?b:a,null),t0=main?main[4]:0,g=gridAt(x,y);let dt=g===null?0:((g-t0)%90+90)%90;if(dt>45)dt-=90;

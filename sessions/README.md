@@ -29,7 +29,7 @@ The zone is worked out from the spot. `visited` defaults to true; set `"visited"
 
 ## Place types
 
-civic, media, corp, market, club, bar, food, landmark, sanctuary, clinic, street, retail, industrial,
+civic, media, corp, market, club, bar, food, landmark, garden, school, arena, hotel, clinic, street, retail, industrial,
 business, workshop, ripperdoc, courier, harbor, transit, residential, shop, water
 
 ## If the update stops
