@@ -49,6 +49,13 @@ ST.features.forEach(f=>parts(f.geometry).forEach(c=>{const p=c.map(xy);for(let i
 const M=-29;// Manhattan's cross streets run 29 degrees down from due east, so u = along the street towards the East River, v = up the avenue
 const tiers=(w,d,h,n,t=M)=>{const o=[];for(let i=0;i<n;i++){const s=1-i*.62/n,b=h*(1-(1-i/n)**1.25),e=h*(1-(1-(i+1)/n)**1.25);o.push([0,0,w*s,d*s,t,b,e-3,'b'],[0,0,w*s+3,d*s+3,t,e-3,e,'a']);}return o;};
 const LM={
+  // finished glass, then bare floors on steel, then the lit bar on top; two lifts run up the outside
+  'high-steel':[[0,0,54,54,M,0,9,'k'],[0,0,44,44,M,9,182,'b'],[0,0,45.5,45.5,M,180,182,'m'],[0,0,15,15,M,182,250,'k'],...[-20,0,20].flatMap(u=>[-20,0,20].filter(v=>u||v).map(v=>[u,v,2.6,2.6,M,182,250,'m'])),...[193,204,215,226,237].map(z=>[0,0,43,43,M,z,z+1.2,'m']),[0,0,46,46,M,249,251,'o'],[0,0,45,45,M,251,274,'k'],...[257,265].map(z=>[0,0,45.6,45.6,M,z,z+.8,'o']),[0,0,47,47,M,273,275,'o'],[0,-29,40,13,M,249,250.4,'m'],[0,-35.2,40,.8,M,250.4,252,'o'],[-11,8,17,17,M,275,276.6,'m'],[12,-8,17,17,M,275,276.6,'m'],[-11,8,5,5,M,276.6,277.2,'w'],[12,-8,5,5,M,276.6,277.2,'w'],...[-10,10].flatMap((v,i)=>[[24.6,v,2.2,3.4,M,0,272,'m'],[26,v,1,1,M,4,268,'o'],[26,v,5,6,M,i?150:58,i?157:65,'o']])],
+  'the-danforth':[[0,0,64,48,M,0,18,'k'],[0,0,65,49,M,17,18.4,'o'],[0,3,44,34,M,18,92,'m'],[0,3,45,35,M,55,56,'m'],[0,3,46,36,M,91,93,'a'],[0,-27,30,8,M,0,2,'s'],[0,-24.6,16,.8,M,2,13,'o'],[-19,-29,5,5,M,0,6,'m'],[19,-29,5,5,M,0,6,'m'],[-24,-22,4,4,M,18,23,'m'],[24,-22,4,4,M,18,23,'m']],
+  // bow towards the city, the island on the south side, one aircraft lift out over the water
+  'the-intrepid':[[0,0,236,27,M,0,12,'m'],[126,0,20,14,M,0,12,'m'],[0,0,262,38,M,12,15,'k'],[0,0,240,.9,M,15,15.5,'w'],[-30,-14,46,9,M,15,29,'m'],[-34,-14,24,8,M,29,40,'m'],[-34,-14,24.6,8.6,M,36,37.2,'o'],[-34,-14,3,3,M,40,62,'m'],[-34,-14,12,2,M,54,55.4,'w'],[-104,25,18,13,M,9,11,'m'],[0,-13.8,190,.8,M,6,9.5,'o'],[0,13.8,190,.8,M,6,9.5,'o'],...[[-84,7],[-52,8],[12,7],[44,-6],[80,5]].flatMap(([u,v])=>[[u,v,13,6,M,15,18.4,'k'],[u,v,13.4,1,M,16,16.8,'w']]),...[-112,-8,64,112].map(u=>[u,17,1.4,1.4,M,15,29,'w'])],
+  'corrigans':[[-19,0,25,44,M,0,58,'s'],[19,0,25,44,M,0,66,'s'],[0,0,13,42,M,0,20,'s'],[0,-21.4,6,.8,M,3,8,'o']],
+  'sunset-lanes':[[0,0,40,24,20,0,8,'b'],[0,0,41,25,20,8,9,'m'],[-9,-12.5,14,.8,20,1,5,'w'],[13,-12.5,5,.8,20,0,4,'o'],[13,-17,8,8,20,0,1,'o']],
   'club-dawn':[...tiers(62,62,330,5),[0,0,16,16,M,330,400,'w'],[0,0,5,5,M,400,470,'a']],
   'house-of-vanta':[[0,0,95,46,M,0,44,'k'],[0,0,98,50,M,44,48,'a'],[-30,17,18,18,M,0,96,'k'],[30,-17,18,18,M,0,96,'k'],[-30,17,20,20,M,96,100,'w'],[30,-17,20,20,M,96,100,'w'],[0,0,60,14,M,48,66,'a']],
   'civic-steps':[[0,0,110,80,M,0,5,'w'],[0,0,96,66,M,5,10,'b'],[0,0,80,50,M,10,42,'w'],[0,0,86,56,M,42,48,'a']],
@@ -83,7 +90,7 @@ const r1=v=>typeof v!=='number'?v:Math.abs(v)<3?Math.round(v*100)/100:Math.round
 const cell=(x,y)=>Math.floor((y-Y0)/R)*W+Math.floor((x-X0)/R);
 const gridAt=(x,y)=>{const n=new Map();for(let r=0;r<=60;r+=10)for(let a=0;a<16;a++){const t=ang[cell(x+Math.cos(a*Math.PI/8)*r,y+Math.sin(a*Math.PI/8)*r)];if(t>=0){const k=Math.round(t/20)%45,o=n.get(k)||[0,0];o[0]+=1/(1+r/20);o[1]=t/10;n.set(k,o);}}let best=[0,null];n.forEach(o=>{if(o[0]>best[0])best=o;});return best[1];};
 /* set a model down properly: turned with the streets around it, and moved off the street into its own block */
-const FREE=/bridge|verrazzano|statue|governors|embers|skyport|laguardia|fresh-kills|the-third|unisphere|wonder|navy-yard|wall-line|overgrid|redline|blackwater|breakers|vessel|washington-arch|flatiron/,shift=[];
+const FREE=/bridge|intrepid|verrazzano|statue|governors|embers|skyport|laguardia|fresh-kills|the-third|unisphere|wonder|navy-yard|wall-line|overgrid|redline|blackwater|breakers|vessel|washington-arch|flatiron/,shift=[];
 const OLD=new Set((D.landmarks||[]).filter(l=>l.built==='old').map(l=>l.id));// real landmarks stay where they really are
 function settle(id,m,x,y){if(FREE.test(id))return [m,x,y];
   const main=m.reduce((a,b)=>b[0]!=='o'&&(!a||b[2]*b[3]>a[2]*a[3])?b:a,null),t0=main?main[4]:0,g=gridAt(x,y);let dt=g===null?0:((g-t0)%90+90)%90;if(dt>45)dt-=90;
