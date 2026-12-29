@@ -9,6 +9,7 @@ const LM=(D.landmarks||[]).map(l=>({...l,p:[l.lon,l.lat]}));
 const polys=G.districts.features.map(f=>({id:f.properties.id,p:(f.geometry.type==='MultiPolygon'?f.geometry.coordinates:[f.geometry.coordinates]).map(r=>{const b=[1e9,1e9,-1e9,-1e9];r[0].forEach(([x,y])=>{b[0]=Math.min(b[0],x);b[1]=Math.min(b[1],y);b[2]=Math.max(b[2],x);b[3]=Math.max(b[3],y);});return {r,b};})}));
 const inside=(p,r)=>{let c=false;r.forEach(g=>{for(let i=0,j=g.length-1;i<g.length;j=i++){const a=g[i],b=g[j];if((a[1]>p[1])!==(b[1]>p[1])&&p[0]<(b[0]-a[0])*(p[1]-a[1])/(b[1]-a[1])+a[0])c=!c;}});return c;};
 const zoneAt=q=>{for(const z of polys)for(const {r,b} of z.p)if(q[0]>=b[0]&&q[0]<=b[2]&&q[1]>=b[1]&&q[1]<=b[3]&&inside(q,r))return z.id;return null;};
+CN.zoneAt=zoneAt;
 const nearest=(q,list,max)=>{let best=null,d=max;list.forEach(x=>{const g=gap(q,x.p||[x.lon,x.lat]);if(g<d){d=g;best=x;}});return best&&{x:best,d};};
 
 /* ---------- directions in words ---------- */
@@ -69,7 +70,7 @@ map.addSource('mine',{type:'geojson',data:{type:'FeatureCollection',features:[]}
 const zm=(...a)=>['interpolate',['linear'],['zoom'],...a];
 map.addLayer({id:'mine',type:'symbol',source:'mine',layout:{'icon-image':['get','img'],'icon-anchor':'bottom','icon-size':zm(9,.5,11.3,.72,14,.9,16.5,1.1),'icon-offset':['case',['==',['get','aside'],1],['literal',[-36,0]],['literal',[0,0]]],'icon-allow-overlap':true,'icon-ignore-placement':true,
   'text-field':['step',['zoom'],'',12.6,['get','name']],'text-font':['Rajdhani SemiBold'],'text-size':zm(12.6,11.5,16,13),'text-variable-anchor-offset':['literal',['top',[0,.3],'right',[-1.3,-1.8],'left',[1.3,-1.8]]],'text-justify':'auto','text-optional':true,'text-max-width':12},
-  paint:{'text-color':['get','c'],'text-halo-color':'#02060d','text-halo-width':2}},'cluster-glow');
+  paint:{'text-color':['get','c'],'text-halo-color':'#02060d','text-halo-width':2}},map.getLayer('pins')?'pins':undefined);
 const all=()=>[...D.homes.filter(h=>S.crew[h.id]).map(h=>({id:h.id,p:S.crew[h.id],c:h.color,img:'mine-'+h.id,name:h.pc})),...S.pins.map(x=>({id:x.id,p:x.p,c:TYPES[x.t][1],img:'mine-'+x.t,name:pinName(x)}))];
 const spot=[...D.places,...D.homes].map(x=>[x.lon,x.lat]);
 function draw(moving){map.getSource('mine').setData({type:'FeatureCollection',features:all().map(m=>{const p=moving&&moving.id===m.id?moving.p:m.p;return {type:'Feature',properties:{id:m.id,c:m.c,img:m.img,name:m.name,aside:!(moving&&moving.id===m.id)&&spot.some(q=>gap(q,p)<45)?1:0},geometry:{type:'Point',coordinates:p}};})});}

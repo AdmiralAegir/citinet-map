@@ -8,7 +8,7 @@ const RULES={
   walk:1.35, corner:4, cab:180, ride:10.5, stop:28, ferry:9, transfer:75, av:42, avBoard:300
 };
 const MODES={car:['CAR','#ffd166'],transit:['TRANSIT','#5ac9e6'],walk:['ON FOOT','#8ef0b0'],av:['AV','#ff7ad1']};
-let R=null,net=null,loading=null,from=null,to=null,mode='car',time='day',res={},picking=null,marks=[];
+let R=null,net=null,loading=null,from=null,to=null,mode='car',time='day',res={},picking=null;
 
 /* ---------- network ---------- */
 function load(){return loading||(loading=new Promise((ok,no)=>{const s=document.createElement('script');s.src='roads.js';s.onload=()=>{try{build();ok();}catch(e){no(e);}};s.onerror=no;document.head.appendChild(s);}));}
@@ -82,14 +82,17 @@ function plan(){res={};if(!from||!to)return;const a=xy(from.lon,from.lat),b=xy(t
   const d=Math.hypot(a[0]-b[0],a[1]-b[1]);res.av={t:d/RULES.av+RULES.avBoard,d,segs:[{c:MODES.av[1],pts:[a,b]}]};
   Object.entries(res).forEach(([k,r])=>{r.zones=crossed(r.segs);r.checks=k==='av'?[]:checks(r.zones,k==='transit');r.t+=r.checks.reduce((s,c)=>s+c.minutes*60,0);});
   if(!res[mode])mode='car';}
+// where a route goes through a checkpoint: the first spot in the zone it guards
+function gate(segs,c){let last=null;for(const s of segs)for(let i=1;i<s.pts.length;i++){const a=s.pts[i-1],b=s.pts[i],n=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/60));for(let j=1;j<=n;j++){const p=ll([a[0]+(b[0]-a[0])*j/n,a[1]+(b[1]-a[1])*j/n]),z=zoneAt(p);if(!z)continue;if(last&&z!==last&&(c.enter?z===c.enter:c.between.includes(z)&&c.between.includes(last)))return p;last=z;}}return null;}
 const mins=t=>{const m=Math.max(1,Math.round(t/60));return m<60?m+' min':Math.floor(m/60)+' h '+('0'+m%60).slice(-2);};
 const dist=d=>d<950?Math.round(d/50)*50+' m':(d/1000).toFixed(1)+' km';
 const FULL={AV:'AVENUE',ST:'STREET',PL:'PLACE',RD:'ROAD',DR:'DRIVE',BLVD:'BOULEVARD',PKWY:'PARKWAY',EXPY:'EXPRESSWAY',BRG:'BRIDGE',SQ:'SQUARE',LN:'LANE',CT:'COURT',HWY:'HIGHWAY'};
 const nice=n=>n.replace(/\s+/g,' ').split(' ').map((w,i)=>i&&FULL[w]?FULL[w]:w).join(' ').toLowerCase().replace(/\b[a-z]/g,c=>c.toUpperCase());
-function draw(){const r=res[mode];map.getSource('route').setData({type:'FeatureCollection',features:r?r.segs.map(s=>({type:'Feature',properties:{c:s.c,dash:s.dash?1:0},geometry:{type:'LineString',coordinates:s.pts.map(ll)}})):[]});
-  marks.forEach(m=>m.remove());marks=[];[[from,'A'],[to,'B']].forEach(([e,l])=>{if(!e)return;const el=document.createElement('div');el.className='rmark';el.textContent=l;marks.push(new maplibregl.Marker({element:el,anchor:'center'}).setLngLat([e.lon,e.lat]).addTo(map));});
+function draw(){const r=res[mode];map.getSource('route').setData({type:'FeatureCollection',features:r?r.segs.map(s=>({type:'Feature',properties:{c:mode==='transit'&&!s.dash?s.c:'#ffc94d',dash:s.dash?1:0},geometry:{type:'LineString',coordinates:s.pts.map(ll)}})):[]});
+  const HOW={car:'BY CAR',transit:'BY TRANSIT',walk:'ON FOOT',av:'BY AV'};
+  if(CN.showRoute)CN.showRoute(r?{pts:r.segs.flatMap(s=>s.pts.map(ll)),time:mins(r.t),dist:dist(r.d).toUpperCase(),how:HOW[mode],start:from,end:to,gates:r.checks.map(c=>({at:gate(r.segs,c),min:c.minutes})).filter(g=>g.at)}:null);
   chip();}
-function fit(){const r=res[mode];if(!r)return;const b=new maplibregl.LngLatBounds();r.segs.forEach(s=>s.pts.forEach(p=>b.extend(ll(p))));map.fitBounds(b,{bearing:CN.BEARING,padding:(p=>({top:p.top+30,bottom:p.bottom+30,left:p.left+20,right:p.right+20}))(pad()),maxZoom:15.4});}
+function fit(){const r=res[mode];if(!r)return;const b=new maplibregl.LngLatBounds();r.segs.forEach(s=>s.pts.forEach(p=>b.extend(ll(p))));map.fitBounds(b,{bearing:CN.BEARING,pitch:CN.pitch?CN.pitch(13):0,padding:(p=>({top:p.top+30,bottom:p.bottom+30,left:p.left+20,right:p.right+20}))(pad()),maxZoom:15.4});}
 const chipEl=document.getElementById('routechip');
 function chip(){const r=res[mode];chipEl.classList.toggle('on',!!r&&!(drawer.classList.contains('on')&&dbody.querySelector('.rt')));if(r)chipEl.innerHTML=`<b>${MODES[mode][0]} · ${mins(r.t)}</b> ${esc(from.name)} › ${esc(to.name)}`;}
 
@@ -139,10 +142,13 @@ document.getElementById('close').addEventListener('click',()=>{picking=null;chip
 
 map.addSource('route',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
 const w=(a,b)=>['interpolate',['linear'],['zoom'],10,a,16,b],lay={'line-cap':'round','line-join':'round'};
-map.addLayer({id:'route-case',type:'line',source:'route',layout:lay,paint:{'line-color':'#02060d','line-width':w(7,15),'line-opacity':.85}},'water-label');
-map.addLayer({id:'route-glow',type:'line',source:'route',layout:lay,paint:{'line-color':['get','c'],'line-width':w(12,26),'line-blur':w(10,20),'line-opacity':.5}},'water-label');
-map.addLayer({id:'route-line',type:'line',source:'route',filter:['==',['get','dash'],0],layout:lay,paint:{'line-color':['get','c'],'line-width':w(3.5,8)}},'water-label');
+const W=(a,b)=>['interpolate',['exponential',1.6],['zoom'],11,a,17,b];
+map.addLayer({id:'route-case',type:'line',source:'route',layout:lay,paint:{'line-color':'#03050a','line-width':W(8,30),'line-blur':1,'line-opacity':.9}},'water-label');
+map.addLayer({id:'route-glow',type:'line',source:'route',layout:lay,paint:{'line-color':['get','c'],'line-width':W(16,64),'line-blur':W(14,56),'line-opacity':.34}},'water-label');
+map.addLayer({id:'route-line',type:'line',source:'route',filter:['==',['get','dash'],0],layout:lay,paint:{'line-color':['get','c'],'line-width':W(4.6,17)}},'water-label');
 map.addLayer({id:'route-dash',type:'line',source:'route',filter:['==',['get','dash'],1],layout:{'line-join':'round'},paint:{'line-color':['get','c'],'line-width':w(3.5,7),'line-dasharray':[1.2,.9]}},'water-label');
+// in 3D the route lies on the streets, under the buildings; this hairline shows where it runs behind one
+map.addLayer({id:'route-over',type:'line',source:'route',layout:{...lay,visibility:'none'},paint:{'line-color':['get','c'],'line-width':2.2,'line-opacity':.7}},'hood');CN.look&&CN.look();
 // how long the crew needs to get to one place, each from home or from their marker
 drawer.addEventListener('click',async e=>{const t=e.target.closest('[data-crew]');if(!t)return;const out=dbody.querySelector('.crewout');if(!out)return;const [lon,lat]=t.dataset.crew.split(',').map(Number);out.innerHTML='<small>WORKING IT OUT</small>';
   try{await load();}catch(_){loading=null;out.innerHTML='<div class="note">The route data did not load. Check your connection and try again.</div>';return;}
@@ -151,5 +157,5 @@ drawer.addEventListener('click',async e=>{const t=e.target.closest('[data-crew]'
     const pts=[{pts:r.pts}],f=from,g=to;from={lon:p[0],lat:p[1]};to={lon,lat};const cs=checks(crossed(pts),false);from=f;to=g;return {h,p,t:r.t+RULES.cab+cs.reduce((s,c)=>s+c.minutes*60,0),how:'by car'};}).sort((a,b)=>a.t-b.t);
   if(!out.isConnected)return;const last=rows[rows.length-1];
   out.innerHTML=`<small>TIME FOR THE CREW, ${time==='day'?'DAYTIME':'AT NIGHT'}</small>${rows.map(r=>`<div class="crow" style="--c:${r.h.color}"><b>${esc(r.h.pc)}</b><span>${on[r.h.id]?'from marker':'from home'}, ${r.how}</span><em>${r.t<1e9?mins(r.t):'no road'}</em></div>`).join('')}${last.t<1e9?`<div class="note">Everyone is there after ${mins(last.t)}. ${esc(last.h.pc)} is last.</div>`:''}`;});
-CN.route={to:p=>{to=p;update();},moved:async id=>{if(!(from&&from.id===id)&&!(to&&to.id===id))return;if(from&&from.id===id)from=find(id);if(to&&to.id===id)to=find(id);if(!from||!to)return;await load();plan();draw();if(dbody.querySelector('.rt'))panel();},plan:async(a,b,m,t)=>{from=find(a);to=find(b);if(m)mode=m;if(t)time=t;await update();return Object.fromEntries(Object.entries(res).map(([k,r])=>[k,[mins(r.t),dist(r.d),r.zones.join('>'),r.steps?r.steps.map(s=>s.k+' '+s.n+' '+mins(s.t)).join(' | '):'']]));}};
+CN.route={set:(a,b)=>{from=find(a);to=find(b);update();},redraw:()=>{if(res[mode])draw();},to:p=>{to=p;update();},moved:async id=>{if(!(from&&from.id===id)&&!(to&&to.id===id))return;if(from&&from.id===id)from=find(id);if(to&&to.id===id)to=find(id);if(!from||!to)return;await load();plan();draw();if(dbody.querySelector('.rt'))panel();},plan:async(a,b,m,t)=>{from=find(a);to=find(b);if(m)mode=m;if(t)time=t;await update();return Object.fromEntries(Object.entries(res).map(([k,r])=>[k,[mins(r.t),dist(r.d),r.zones.join('>'),r.steps?r.steps.map(s=>s.k+' '+s.n+' '+mins(s.t)).join(' | '):'']]));}};
 };
