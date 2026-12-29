@@ -439,7 +439,7 @@ const crashed=()=>{store.set('cn-less',Math.min(5,Math.max(store.get('cn-less')+
 const LIGHT=store.get('cn-less'),PHONE=matchMedia('(pointer:coarse)').matches||innerWidth<=700;
 try{map=new maplibregl.Map({
   container:'map', canvasContextAttributes:{antialias:devicePixelRatio<2}, pixelRatio:Math.min(devicePixelRatio||1,LIGHT>3?1:LIGHT>2?1.25:LIGHT?1.5:2), bearing:BEARING, center:CORE_C, zoom:coreZoom(),
-  maxBounds:[[-74.55,40.33],[-73.45,41.08]], minZoom:9, maxZoom:18.5, dragRotate:false, pitchWithRotate:false, touchPitch:false,
+  maxBounds:[[-75.7,40.1],[-72.3,41.3]], minZoom:8.4, maxZoom:18.5, dragRotate:false, pitchWithRotate:false, touchPitch:false,
   cooperativeGestures:embedded, attributionControl:false, renderWorldCopies:false,
   locale:{'CooperativeGesturesHandler.WindowsHelpText':'CTRL + SCROLL TO ZOOM THE MAP','CooperativeGesturesHandler.MacHelpText':'⌘ + SCROLL TO ZOOM THE MAP','CooperativeGesturesHandler.MobileHelpText':'USE TWO FINGERS TO MOVE THE MAP'},
   style:{version:8,glyphs:'cnglyph://{fontstack}/{range}',sources:{},layers:[{id:'bg',type:'background',paint:{'background-color':'#04060b'}}]}
@@ -718,7 +718,7 @@ function clearSel(){cur=null;if(picked){picked=null;drawPins();}CN.frame&&CN.fra
 // fill the free part of the screen with a zone, measured along the turned map
 function fitZone(g,all){const a=BEARING*Math.PI/180,c=Math.cos(a),n=Math.sin(a),k=Math.cos(40.7*Math.PI/180);let u0=1e9,u1=-1e9,v0=1e9,v1=-1e9;
   const walk=q=>{if(typeof q[0]!=='number')return q.forEach(walk);const x=q[0]*111320*k,y=q[1]*111320,u=x*c-y*n,v=x*n+y*c;u0=Math.min(u0,u);u1=Math.max(u1,u);v0=Math.min(v0,v);v1=Math.max(v1,v);};walk(g.coordinates);
-  const p=pad(),flat=!all&&CN.is3D&&CN.is3D()?.72:1,W=innerWidth-p.left-p.right,H=innerHeight-p.top-p.bottom,z=Math.min(14.2,Math.log2(59300*(all?1:.92)*Math.min(W/(u1-u0),H/((v1-v0)*flat)))),u=(u0+u1)/2,v=(v0+v1)/2;
+  const p=pad(),flat=!all&&CN.is3D&&CN.is3D()?.72:1,W=innerWidth-p.left-p.right,H=innerHeight-p.top-p.bottom,z=Math.min(14.2,Math.log2(59300*(all?.9:.92)*Math.min(W/(u1-u0),H/((v1-v0)*flat)))),u=(u0+u1)/2,v=(v0+v1)/2;
   map.easeTo({center:[(u*c+v*n)/111320/k,(-u*n+v*c)/111320],zoom:z,bearing:BEARING,pitch:all?0:tilt(z),padding:p});}
 drawer.addEventListener('click',e=>{
   const t=e.target.closest('[data-place],[data-mark],[data-district],[data-rumor],[data-home],[data-go-district],[data-copy],[data-star],[data-index]');if(!t)return;
