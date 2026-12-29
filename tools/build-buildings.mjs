@@ -7,7 +7,7 @@ import vm from 'node:vm';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {MODELS} from './landmark-models.mjs';
-import {swapShapes,MEGA_KINDS,pack} from './zone-shapes.mjs';
+import {swapShapes,moveBig,MEGA_KINDS,pack} from './zone-shapes.mjs';
 const ROOT=path.join(path.dirname(fileURLToPath(import.meta.url)),'..');
 const ctx={window:{}};vm.createContext(ctx);
 for(const f of ['streets.js','geo.js','data.js'])vm.runInContext(fs.readFileSync(path.join(ROOT,f),'utf8'),ctx);
@@ -295,7 +295,7 @@ function block(cells,id,z){
  for(let i=W+1;i<W*H-W-1;i++){if(!free[i]||lab[i])continue;const c=flood(i,++id),A=c.length*R*R;if(A<420)continue;const v={};for(let q=0;q<c.length;q+=5)v[zone[c[q]]]=(v[zone[c[q]]]||0)+1;const zi=+Object.entries(v).sort((a,b)=>b[1]-a[1])[0][0];if(!zi)continue;const z=ids[zi-1];
   block(c,id,z);}}
 console.log('blocks built:',JSON.stringify(n));
-console.log('swapped in the port and the yards:',swapShapes(out,ids,KINDS));
+console.log('swapped in the port and the yards:',swapShapes(out,ids,KINDS));{const left=moveBig(out,mega);out.length=0;for(const b of left)out.push(b);}
 /* the upper level: bridges that tie neighbouring bases together over the side streets */
 const bridges=[];{const used=new Set();for(const [i,p] of pods.entries())for(let j=i+1;j<pods.length;j++){const q=pods[j],dx=q[0]-p[0],dy=q[1]-p[1],l=Math.hypot(dx,dy);if(l<58||l>105||q[2]!==p[2])continue;const t=p[4]*Math.PI/180,u=dx*Math.cos(t)+dy*Math.sin(t);if(Math.abs(u)>12||used.has(i+'x')&&used.has(j+'x'))continue;used.add(i+'x');used.add(j+'x');bridges.push([p[2],Math.round((p[0]+q[0])/2),Math.round((p[1]+q[1])/2),Math.round(l-30),Math.round(Math.atan2(dy,dx)*180/Math.PI),Math.round(Math.min(p[3],q[3])-9)]);}}
 // written small: every number as text, 5 bits at a time (the same way as streets.js); city3d.js reads it back

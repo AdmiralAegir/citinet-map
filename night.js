@@ -100,7 +100,7 @@ vec3 artN(){vec3 n=normalize(v_n);int fl=v_st>=128?128:v_st>=64?64:v_st>=32?32:0
   // the edge of a roof is a parapet, not a line: a breath lighter, never white
   if(roof&&st!=6)c*=1.+.75*(1.-smoothstep(.5,.5+max(fw,.25),re))*mid;
   /* 4. picked: a film of amber over the real building, brighter where it turns away from you */
-  if(isSel>.5&&K_SEL>.5){vec3 am=lin(vec3(1.,.74,.26));float rim=pow(1.-clamp(abs(dot(n,V)),0.,1.),2.);float e=pxl(roof?re:min(ed,top),1.5);c=c*1.7+am*(roof?.048:.030+.10*rim+.14*exp(-(v_z-v_lo)/4.))+am*(s*.05);c=mix(c,am*1.05,e*.85);float gy=dot(gl,vec3(.35,.45,.2));gl=mix(gl,am*gy*1.1,.8)*.8;}
+  if(isSel>.5&&K_SEL>.5){vec3 am=lin(vec3(1.,.74,.26));float rim=pow(1.-clamp(abs(dot(n,V)),0.,1.),2.);float e=pxl(roof?re:min(ed,top),1.5);c=c*1.7+am*(roof?.048:.030+.10*rim+.14*exp(-(v_z-v_lo)/4.))+am*(s*.05);e*=smoothstep(8.,34.,min(v_size.x,v_size.y)/max(length(fwidth(P)),.01));c=mix(c,am*1.05,e*.85);float gy=dot(gl,vec3(.35,.45,.2));gl=mix(gl,am*gy*1.1,.8)*.8;}
   c*=mix(1.,.58,u_dim);gl*=mix(1.,.34,u_dim);
   if(u_f.w>.5){float fk=focus(v_wp);c*=mix(.74,1.1,fk);gl*=mix(.60,1.05,fk);}
   if(K_GHO>.5&&st==7&&roof){float rr=smoothstep(.70,.95,route(P.xy));c=mix(c,lin(vec3(1.,.78,.27))*1.25,rr);gl*=1.-rr;}

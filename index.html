@@ -840,7 +840,7 @@ function setHash(h){const u=h?'#'+h:location.pathname+location.search;if(goingBa
 addEventListener('popstate',()=>{goingBack=true;try{if(location.hash)fromHash();else closeDrawer();}finally{goingBack=false;}});
 function fromHash(){
   const m=(location.hash||'').slice(1).match(/^(loc|district)=([\w-]+)/);
-  if(!m){if(innerWidth>=1200&&!embedded){renderIndex();openDrawer();map.jumpTo({center:CORE_C,zoom:coreZoom(),padding:pad()});}return;}
+  if(!m){if(innerWidth>=1200&&!embedded){renderIndex();openDrawer();map.jumpTo({center:[CORE_C[0]-.011,CORE_C[1]],zoom:coreZoom(),padding:pad()});}return;}
   if(m[1]==='district'&&D.districts[m[2]])select('district',m[2],true);
   else if(byId(D.places,m[2]))select('place',m[2],true);
   else if(byId(D.landmarks,m[2]))select('mark',m[2],true);
