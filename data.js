@@ -308,10 +308,10 @@ window.CITINET = {
     {"id":"stall-money","name":"Stall money","district":"neonward","lat":40.7214,"lon":-73.9875,"radius":200,"tag":"Stalls pay three hundred a week now. The dumpling lady said no. Go look at her stall."}
   ],
   homes: [
-    {"id":"home-medono","pc":"Medono","district":"neonward","lat":40.7284,"lon":-73.9838,"color":"#ff4fa3","note":"Frame_Drop. Above the old ramen shop."},
-    {"id":"home-lucas","pc":"Lucas","district":"velvet","lat":40.7468,"lon":-74.0008,"color":"#9b6dff","note":"STARR. Chelsea, five minutes from the el."},
-    {"id":"home-li","pc":"Li","district":"grid","lat":40.6656,"lon":-73.9094,"color":"#f2e85a","note":"Ch00mCh3n. The Complexes."},
-    {"id":"home-quinn","pc":"Quinn","district":"northwall","lat":40.8232,"lon":-73.9152,"color":"#ff8a4c","note":"METER. The Pressure Blocks."}
+    {"id":"home-medono","pc":"Medono","district":"neonward","lat":40.7284,"lon":-73.9838,"color":"#b07cff","note":"Frame_Drop. Above the old ramen shop."},
+    {"id":"home-lucas","pc":"Lucas","district":"velvet","lat":40.7468,"lon":-74.0008,"color":"#4c9bff","note":"STARR. Chelsea, five minutes from the el."},
+    {"id":"home-li","pc":"Li","district":"grid","lat":40.6656,"lon":-73.9094,"color":"#f2b33b","note":"Ch00mCh3n. The Complexes."},
+    {"id":"home-quinn","pc":"Quinn","district":"northwall","lat":40.8232,"lon":-73.9152,"color":"#3ddc84","note":"METER. The Pressure Blocks."}
   ],
   neighborhoods: [
     {"name":"Court Spine","district":"ledger","lat":40.7165,"lon":-74.0028},
