@@ -46,7 +46,7 @@ function blade(b,r,w,d,z0,z1,L,lod=2){const u=(r()<.5?-1:1)*(w/2-1.5),c=L[r()<.6
 const TANK=[86,62,46];
 /* what people put on a roof, one thing per house along the wall */
 function tops(b,r,w,d,z,L,W,lot,rich){for(let u=-w/2+lot/2;u<w/2;u+=lot){const q=r(),v=(r()-.5)*(d-7),o={lod:2};if(q<.2*rich){for(const [i,j] of [[-1,-1],[1,-1],[-1,1],[1,1]])b.box(u+i*1.5,v+j*1.5,.5,.5,z,z+4,STEEL,'flat',o);b.drum(u,v,2.3,z+4,z+8,TANK,'flat',o);b.drum(u,v,2.5,z+8,z+10,[52,42,38],'flat',{...o,tx:.05,ty:.05});}
-    else if(q<.45*rich)b.box(u,v,3.4,4.2,z,z+3,mix(W,STEEL,.35),'flat',o);else if(q<.62*rich)b.box(u,0,lot*.72,d*.6,z,z+.9,GREEN,'green',o);else if(q<.76*rich)for(const j of [-1,1])b.box(u,j*d*.18,lot*.6,2.6,z+.5,z+1.7,[26,40,78],'flat',{...o,ty:.3});else if(q<.84*rich)b.box(u,v,.4,.4,z,z+8+r()*7,STEEL,'flat',o);}}
+    else if(q<.45*rich)b.box(u,v,3.4,4.2,z,z+3,mix(W,STEEL,.35),'flat',o);else if(q<.62*rich)b.box(u,0,lot*.72,d*.6,z,z+.9,GREEN,'green',o);else if(q<.76*rich)for(const j of [-1,1])b.box(u,j*d*.18,lot*.6,2.6,z+.5,z+1.7,[24,30,46],'flat',{...o,ty:.3});else if(q<.84*rich)b.box(u,v,.4,.4,z,z+8+r()*7,STEEL,'flat',o);}}
 // trees and sheds in the yards behind a street wall
 function yard(b,r,w,d,n){for(let u=-w/2+6;u<w/2-4;u+=n){const q=r(),v=d/2+5+r()*7;if(q<.55){const s=.6+r()*.6;b.box(u,v,.6,.6,0,2.6*s,[52,42,36],'flat',{lod:2});b.drum(u,v,2.8*s,2.2*s,7*s,[30+r()*12,62+r()*14,48],'green',{lod:2,tx:.3,ty:.3});}else if(q<.72)b.box(u,v,3+r()*3,3,0,2.4+r(),[52,54,62],'flat',{lod:4});}}
 const KIND={
@@ -118,15 +118,26 @@ const KIND={
   mono(b,r,w,d,h,Z,W,L){const K=mix(W,[12,14,22],.6);b.box(0,0,w,d,0,h,K,'mono',{lit:L[0],seed:r()*255,tx:.72,ty:.8});b.box(0,-d*.45,2.2,d*.12,h*.05,h*.98,K,NEON,{lit:L[0],ty:.2,power:.95});b.box(0,0,w*.5,d*.5,h,h*1.05,K,'flat',{tx:.4,ty:.4});b.box(0,0,w+16,d+12,0,9,K,'office',{lit:L[0],seed:r()*255,tx:.92,ty:.92});b.halo(0,-d*.4,h*.96,24,L[0],.3);},
   drum(b,r,w,d,h,Z,W,L){const R=Math.min(w,d)*.52;b.drum(0,0,R*1.15,0,h*.1,W,'office',{lit:L[0],seed:r()*255});b.drum(0,0,R,h*.1,h*.86,W,'office',{lit:L[0],seed:r()*255,tx:.86,ty:.86});for(const k of [.3,.52,.7])b.drum(0,0,R*(1.1-k*.14),h*k,h*k+1.8,W,NEON,{lit:L[0],power:.45});b.drum(0,0,R*.86,h*.86,h,mix(W,STEEL,.3),'mono',{lit:L[1],tx:.45,ty:.45});if(r()<.14){b.drum(0,0,R*1.25,h*.9,h*.9+2.4,W,NEON,{lit:L[0],hole:.9});b.halo(0,0,h*.9,46,L[0],.22);}},
   frame(b,r,w,d,h,Z,W,L){b.box(0,0,w*.78,d*.78,0,h,W,'office',{lit:L[0],seed:r()*255});const X=w*.45,Y=d*.45;for(const u of [-1,1])for(const v of [-1,1])b.box(u*X,v*Y,4,4,0,h+7,STEEL,'flat');const n=Math.max(2,Math.round(h/60));for(let i=0;i<n;i++){const a=h*i/n,e=h*(i+1)/n;for(const v of [-1,1]){b.beam(-X,v*Y,i%2?e:a,X,v*Y,i%2?a:e,2,STEEL);b.beam(-X,v*Y,e,X,v*Y,e,2,W,{style:NEON,lit:L[0],power:.7});}for(const u of [-1,1])b.beam(u*X,-Y,i%2?a:e,u*X,Y,i%2?e:a,2,STEEL);}b.box(0,0,w*.5,d*.5,h,h+12,mix(W,STEEL,.4),'flat');if(r()<.5)pad(b,0,0,Math.min(w,d)*.3,h+12,L[0]);},
+  /* ---- the port ---- */
+  // containers stored like books: a steel frame, a crane in the aisle, no people
+  racks(b,r,w,d,h,Z,W,L){const s=d>w,X=s?d:w,Y=s?w:d,o=s?90:0,at=(u,v)=>s?[-v,u]:[u,v],n=Math.max(2,Math.min(7,X/13|0)),l=X/n,f=Math.max(2,Math.min(8,h/9|0)),q=(h-5)/f,C=[[92,48,36],[38,62,86],[104,82,42],[46,66,56],[70,74,82],[58,44,40]];
+    b.box(0,0,X,Y,0,4,mix(W,[14,18,28],.4),'works',{lit:L[1],seed:r()*255,lod:1,turn:o});for(let i=0;i<n;i++)for(let j=0;j<f;j++){if(r()<.13)continue;const [u,v]=at(-X/2+(i+.5)*l,0);b.box(u,v,l-1.6,Y*(.82+r()*.16),4+j*q,4+j*q+q-1,near(C[r()*6|0],r,12),'works',{lit:L[1],seed:r()*255,lod:j<f*.6||j===f-1?1:3,turn:o});}
+    for(let i=0;i<=n;i++)for(const v of [-1,1]){const [u,t]=at(-X/2+i*l,v*(Y/2+.3));b.box(u,t,1.2,1.2,0,h+(i%n?0:3),STEEL,'flat',{lod:3});}for(const v of [-1,1]){const [u,t]=at(0,v*Y*.3);b.box(u,t,X+2,1.2,h,h+1.4,STEEL,'flat',{lod:3,turn:o});}
+    {const [u,v]=at((r()-.5)*X*.7,0);b.box(u,v,4,Y+2,h+1.4,h+4.4,[150,110,40],'flat',{lod:3,turn:o});b.halo(u,v,h+6,8,RED,.6);}if(r()<.5){b.box(0,-d/2-.5,w*.3,.9,3,3.8,STEEL,NEON,{lit:L[1],lod:3,power:.75});b.pool(0,-d/2-10,30,L[1],.4);}},
+  // a cold store: a pale box without a window, pipes on the roof and one row of lit doors
+  cold(b,r,w,d,h,Z,W,L){const K=near([104,112,118],r,14);b.box(0,0,w,d,0,h,K,'flat',{lod:1});b.box(0,0,w+.5,d+.5,h*.72,h*.72+1.1,mix([60,96,128],K,.2),'flat',{lod:3});for(let u=-w/2+5;u<w/2-4;u+=9){b.box(u,-d/2-.4,4.4,.8,.8,4.4,STEEL,NEON,{lit:r()<.7?[255,206,150]:L[2],lod:2,power:r()<.6?.7:.12});if(r()<.4)b.box(u,-d/2-7,3,11,.8,4.2,near(Z.paint[r()*Z.paint.length|0],r,10),'flat',{lod:4});}
+    for(let i=0,n=1+r()*3|0;i<n;i++)b.box((i-.5*(n-1))*w*.28,d*.1,w*.18,d*.4,h,h+3.4,mix(K,STEEL,.6),'flat',{lod:2});for(const v of [-.3,-.36])b.box(0,v*d,w*.9,.8,h+1,h+1.8,[128,140,146],'flat',{lod:2});b.pool(0,-d/2-8,28,[255,196,130],.34);},
+  // grain, cement, salt: whatever still comes by ship
+  silos(b,r,w,d,h,Z,W,L){const s=d>w,X=s?d:w,Y=s?w:d,at=(u,v)=>s?[-v,u]:[u,v],R=Math.min(Y*.46,9),n=Math.max(2,Math.min(6,X/(R*2)|0)),K=near([112,108,100],r,14);for(let i=0;i<n;i++){const [u,v]=at(-X/2+(i+.5)*X/n,0);b.drum(u,v,R,0,h*(.86+(i%2)*.04),K,'flat',{lod:1});b.drum(u,v,R,h*.86,h*.94,mix(K,STEEL,.4),'flat',{lod:3,tx:.3,ty:.3});}
+    b.box(0,0,X*.94,3.4,h*.94,h,mix(K,STEEL,.5),'works',{lit:L[1],seed:r()*255,lod:1,turn:s?90:0});{const [u,v]=at(X*.5,0);b.box(u,v,5,5,0,h*1.18,mix(K,W,.3),'home',{lit:L[1],seed:r()*255,lod:1});b.halo(u,v,h*1.2,9,RED,.6);}b.pool(0,-d/2-4,26,L[1],.32);},
   stacks(b,r,w,d,h,Z,W,L){b.box(0,0,Math.min(w,70),d,0,h*.26,W,'works',{lit:L[1],seed:r()*255});for(let i=0,n=2+r()*2|0;i<n;i++){const u=-14+i*14,k=h*(1-i*.16);b.drum(u,0,5,0,k,near(RUST,r,14),'flat',{tx:.62,ty:.62});b.drum(u,0,4,k*.86,k*.9,W,NEON,{lit:RED,power:.8});b.halo(u,0,k,14,RED,.6);}}
 };
-const BOX=[];// every ordinary building, for tapping: x, y, width, depth, turn, height, zone
-// buildings.js holds one long text: 5 bits per letter, see tools/build-buildings.mjs
-const M=[],HERE=new Map();// every mass with its kind; and which ones stand in which square kilometre
-{const t=B.b;let p=0,x=0,y=0;const num=()=>{let v=0,m=1,c;do{c=t.charCodeAt(p++)-48;v+=(c&31)*m;m*=32;}while(c&32);return v%2?-(v+1)/2:v/2;};
-  for(let i=0;i<B.n;i++){x+=num();y+=num();const w=num()/2,d=num()/2,a=num()/10,h=num(),z=B.zones[num()],k=num(),g=num(),lo=num();BOX.push([x,y,w,d,a,h,z]);M.push([k,g,lo]);const q=T.keyOf(x,y),l=HERE.get(q);l?l.push(i):HERE.set(q,[i]);}}
+const {BOX,M,OWN,grow}=window.CITINET_BOXES(CN),HERE=new Map();// every building (boxes.js), its kind, and which ones stand in which square kilometre
+for(let i=0;i<M.length;i++){const q=T.keyOf(BOX[i][0],BOX[i][1]),l=HERE.get(q);l?l.push(i):HERE.set(q,[i]);}
 // a whole block shares its walls and its light, so a street reads as one place
-const raise=i=>{const [x,y,w,d,t,h,z]=BOX[i],[k,g,lo]=M[i],Z=ZONE[z],r=dice(x*7919+y*104729+h),q=dice(g*271+z.length);const e=r(),W=e<.14?near(Z.paint[r()*Z.paint.length|0],r,8):e<.36?near(Z.wall[r()*3|0],r,16):near(near(Z.wall[g*7%3],q,9),r,7),n=(g+(r()<.16?6+(r()*3|0):0))%9;KIND[B.kinds[k]](board(x,y,t),r,w,d,h,Z,W,n<6?Z.light:n<8?[Z.light[1],Z.light[0],Z.light[2]]:[Z.light[2],Z.light[0],Z.light[1]],lo,g);};
+const KO=!!window.CITINET_KIT;if(KO)KITT(T);// the hand-made structures (structures.js). Without that file the city still stands, only plainer
+const HUBS=[[-1898,-1837],[2826,-501],[2227,-7770]];
+const raise=i=>{const [x,y,w,d,t,h,z]=BOX[i],[k,g,lo]=M[i],Z=ZONE[z],r=dice(x*7919+y*104729+h),q=dice(g*271+z.length);if(!h)return;const hub=KO&&HUBS.some(p=>Math.abs(p[0]-x)<1500&&Math.abs(p[1]-y)<1700);const e=r(),W=e<.14?near(Z.paint[r()*Z.paint.length|0],r,8):e<.36?near(Z.wall[r()*3|0],r,16):near(near(Z.wall[g*7%3],q,9),r,7),n=(g+(r()<.16?6+(r()*3|0):0))%9;const LL=n<6?Z.light:n<8?[Z.light[1],Z.light[0],Z.light[2]]:[Z.light[2],Z.light[0],Z.light[1]];const bb=board(x,y,t);if(hub&&(z==='grid')&&B.kinds[k]==='rows'){KITROWS(bb,r,w,d,h,Z,W,LL,{near,mix,STEEL,GREEN,TANK});return;}if(KO&&!lo&&z==='ledger'&&h>58&&Math.min(w,d)>15&&Math.max(w,d)<64&&g%5){KITLEDGER(bb,r,w,d,h,Z,W,LL,{near,mix,STEEL,RED});return;}if(KO&&!lo&&z==='crownspine'&&h>84&&Math.min(w,d)>16&&Math.max(w,d)<80&&g%6){KITCROWN(bb,r,w,d,h,Z,W,LL,{near,mix,STEEL,RED,NEON,g});return;}KIND[B.kinds[k]](bb,r,w,d,h,Z,W,LL,lo,g);if(hub&&!lo)KITROOF(bb,r,w,d,h,z,{ZONE,near,mix,STEEL,GREEN,NEON,TANK,RED},true);};
 for(let i=0;i<M.length;i++)raise(i);
 CN.details=k=>(HERE.get(k)||[]).forEach(raise);
 
@@ -149,13 +160,30 @@ const MEGA={
   // a farm that stands up: fields on top of each other, in pink growing light
   farm(b,r,h,Z,W,L){const n=9,q=h/n,P=[255,96,206],G2=[120,255,170];b.box(0,0,18,18,0,h*1.08,mix(W,STEEL,.5),'mono',{lit:L[0],seed:r()*255});for(let i=0;i<n;i++){const R=(i%2?37:44)-i*1.7;b.drum(0,0,R,i*q+4,i*q+6.4,near([64,72,74],r,6),'flat',{lod:i%3?1:0});b.drum(0,0,R*.97,i*q+6.4,i*q+8.6,GREEN,'green',{lod:1});b.drum(0,0,R*1.01,i*q+3,i*q+4.2,W,NEON,{lit:i%4===1?G2:P,hole:.9,power:.8});}for(let i=0;i<5;i++){const a=i*1.2566;b.box(Math.cos(a)*30,Math.sin(a)*30,3,3,0,h*.98,STEEL,'flat',{turn:a/RAD,lod:1});}b.halo(0,0,h*.5,h*.5,P,.2);b.halo(0,0,h*1.08,14,RED,.7);b.pool(0,0,80,P,.4);},
   garden(b,r,h,Z,W,L){const g=[110,255,190];b.drum(0,0,54,0,10,W,'stone',{lit:L[0],seed:r()*255});for(const [u,v,k,R] of [[-14,6,1,30],[24,-10,.62,22],[14,26,.4,16]]){b.drum(u,v,R*.36,8,h*k*.7,mix(W,STEEL,.4),'mono',{lit:L[0],seed:r()*255});b.drum(u,v,R*.4,h*k*.6,h*k*.74,W,'flat',{tx:2.0,ty:2.0});b.drum(u,v,R*.8,h*k*.74,h*k*.9,[30,64,58],'office',{lit:g,seed:r()*255,tx:.8,ty:.8});b.drum(u,v,R*.64,h*k*.9,h*k,[36,74,66],'office',{lit:g,seed:r()*255,tx:.3,ty:.3});b.drum(u,v,R*.83,h*k*.74-1,h*k*.74+.6,W,NEON,{lit:L[0],hole:.9,power:.9});b.halo(u,v,h*k*.85,R*1.7,g,.36);}b.drum(0,0,53,10,11,GREEN,'green',{lod:1});b.pool(0,0,84,L[0],.45);},
-  works(b,r,h,Z,W,L){b.box(0,0,122,72,0,22,W,'works',{lit:L[1],seed:4});for(let i=0;i<5;i++)b.box(-49+i*24.4,0,24.4,72,22,31,near(W,r,10),'works',{lit:L[0],tx:.1,seed:i});[-42,-18,6].forEach((u,j)=>{const k=h*(1-j*.13);b.drum(u,18,8,22,k,near(RUST,r,12),'works',{tx:.62,ty:.62,lit:L[1]});b.drum(u,18,5.6,k*.88,k*.9,W,NEON,{lit:RED});b.halo(u,18,k,20,RED,.6);});for(const v of [-34,34]){for(const u of [40,50])b.box(u,v,3,3,0,h*.7,[150,110,40],'flat');for(let q=0;q<4;q++)b.beam(40,v,h*.7*q/4,50,v,h*.7*(q+1)/4,1.4,[150,110,40]);}b.box(45,0,9,100,h*.7,h*.7+6,[150,110,40],'flat');b.box(45,0,9.5,100.5,h*.7+2,h*.7+3,W,NEON,{lit:L[1],power:.7});b.pool(45,-40,70,L[1],.45);b.pool(-20,-44,60,L[0],.35);}
+  works(b,r,h,Z,W,L){b.box(0,0,122,72,0,22,W,'works',{lit:L[1],seed:4});for(let i=0;i<5;i++)b.box(-49+i*24.4,0,24.4,72,22,31,near(W,r,10),'works',{lit:L[0],tx:.1,seed:i});[-42,-18,6].forEach((u,j)=>{const k=h*(1-j*.13);b.drum(u,18,8,22,k,near(RUST,r,12),'works',{tx:.62,ty:.62,lit:L[1]});b.drum(u,18,5.6,k*.88,k*.9,W,NEON,{lit:RED});b.halo(u,18,k,20,RED,.6);});for(const v of [-34,34]){for(const u of [40,50])b.box(u,v,3,3,0,h*.7,[150,110,40],'flat');for(let q=0;q<4;q++)b.beam(40,v,h*.7*q/4,50,v,h*.7*(q+1)/4,1.4,[150,110,40]);}b.box(45,0,9,100,h*.7,h*.7+6,[150,110,40],'flat');b.box(45,0,9.5,100.5,h*.7+2,h*.7+3,W,NEON,{lit:L[1],power:.7});b.pool(45,-40,70,L[1],.45);b.pool(-20,-44,60,L[0],.35);},
+  // a warehouse standing up: containers in a frame, lifts at both ends, trucks underneath
+  rack(b,r,h,Z,W,L){const C=[[100,50,36],[40,66,92],[116,90,44],[50,72,60],[78,82,90],[70,50,44]],n=7,f=Math.round((h-14)/9),q=(h-14)/f,l=96/n;b.box(0,0,112,66,0,11,mix(W,[14,18,28],.35),'works',{lit:L[1],seed:3});b.box(0,0,112.6,66.6,11,12,STEEL,NEON,{lit:L[1],power:.55});
+    for(const v of [-16,16])for(let i=0;i<n;i++)for(let j=0;j<f;j++){if(r()<.10)continue;b.box(-48+(i+.5)*l,v,l-1.8,25,13+j*q,13+j*q+q-1.2,near(C[r()*6|0],r,12),'works',{lit:L[1],seed:r()*255,lod:j%2?1:0});}
+    for(let i=0;i<=n;i++)for(const v of [-29.5,-2.8,2.8,29.5])b.box(-48+i*l,v,1.5,1.5,11,h+2,STEEL,'flat',{lod:1});for(const v of [-29.5,29.5])for(let j=0;j<=f;j+=3)b.box(0,v,98,1.3,13+j*q-1,13+j*q,STEEL,'flat',{lod:1});
+    for(const u of [-54,54]){b.box(u,0,9,16,0,h+13,mix(W,STEEL,.5),'mono',{lit:L[0],seed:r()*255});b.box(u,-8.4,1.6,1,14,h+10,STEEL,NEON,{lit:L[1],power:.7});b.halo(u,0,h+15,14,RED,.7);}b.box(0,0,117,7,h+3,h+7,[150,110,40],'flat');b.box(-14,0,9,62,h+7,h+11,[150,110,40],'flat');
+    for(let u=-46;u<50;u+=13)b.box(u,-33.6,7,.8,1,7,STEEL,NEON,{lit:[255,206,150],power:u&2?.8:.3,lod:1});b.pool(0,-46,66,[255,196,130],.6);},
+  // the cold keeps: no windows, frost on the pipes, doors that never close for long
+  icehouse(b,r,h,Z,W,L){const K=[118,126,132],P=[84,118,142];b.box(0,0,112,78,0,18,mix(W,[14,18,28],.3),'works',{lit:L[1],seed:5});b.box(-20,4,62,58,18,h,K,'flat');b.box(32,-2,36,50,18,h*.74,mix(K,W,.2),'flat');b.box(32,2,30,40,h*.74,h*.86,mix(K,STEEL,.5),'works',{lit:L[0],seed:11});
+    for(const k of [.38,.62,.9])b.box(-20,4,62.8,58.8,h*k,h*k+2.6,P,'flat');for(const u of [-46,-38,-30,-22,-14,-6,2])b.box(u,-26.4,2.2,2.2,18,h*.97,mix(K,STEEL,.35),'flat',{lod:1});for(let i=0;i<4;i++)b.drum(-40+i*13,8,5.4,h,h+7,STEEL,'flat',{lod:1,tx:.86,ty:.86});for(let i=0;i<4;i++)b.halo(-40+i*13,8,h+12,13,[190,214,232],.14);
+    b.box(6,0,16,10,h*.5,h*.5+7,mix(K,STEEL,.4),'office',{lit:L[2],seed:8});b.box(-20,-25.4,20,.8,h*.64,h*.64+1.4,STEEL,NEON,{lit:L[0],power:.7});for(let u=-50;u<54;u+=11)b.box(u,-39.6,6,.8,1,6.5,STEEL,NEON,{lit:[255,206,150],power:u%2?.85:.3,lod:1});b.halo(-20,4,h+16,12,RED,.6);b.pool(0,-52,70,[255,196,130],.6);},
+  // a dock with a roof over it, and a ship half in, half out
+  shiphall(b,r,h,Z,W,L){const Y=[156,112,42],HU=near([112,54,42],r,10),H=h*.62;for(const u of [-1,1]){b.box(u*44,8,14,100,0,H*.72,mix(W,[14,18,28],.25),'works',{lit:L[1],seed:u+7});for(let v=-38;v<60;v+=16)b.box(u*51.6,v,1.4,2,2,H*.72,STEEL,'flat',{lod:1});}
+    for(let i=0;i<6;i++){const v=-34+i*17;b.box(0,v,104,15,H*.72+(i%2)*2,H+(i%2)*2,near(mix(W,STEEL,.3),r,8),'works',{lit:L[0],seed:i*17,tx:.72});}b.box(0,8,3,98,H+1.6,H+3,STEEL,NEON,{lit:L[1],power:.7});
+    b.box(0,-52,30,96,3,22,HU,'flat',{tx:1.12,ty:1.05});b.box(0,-52,31,98,2.4,5,[52,58,66],'flat');b.box(0,-14,24,20,22,40,[132,136,138],'home',{lit:L[1],seed:31});b.box(0,-16,14,9,40,48,[132,136,138],'office',{lit:L[1],seed:32});b.drum(0,-8,3,40,54,HU,'flat');
+    for(const s of [-1,1])b.box(s*31,-52,3,112,0,6,[72,76,82],'flat');for(const [v,k] of [[-40,1],[-82,.8]]){const t=h*k;for(const u of [-37,37]){b.box(u,v-6,3.4,3.4,0,t,Y,'flat');b.box(u,v+6,3.4,3.4,0,t,Y,'flat');b.beam(u,v-6,t*.2,u,v+6,t*.55,1.6,Y,{lod:1});b.beam(u,v+6,t*.55,u,v-6,t*.9,1.6,Y,{lod:1});}b.box(0,v,96,9,t,t+8,Y,'flat');b.box(-12+k*20,v,8,12,t-6,t,STEEL,'works',{lit:[255,206,150],seed:3});b.box(0,v-4.8,92,.5,t+1,t+1.9,STEEL,NEON,{lit:L[1],power:.4});b.halo(-46,v,t+11,12,RED,.7);b.halo(46,v,t+11,12,RED,.7);b.halo(0,v,t-7,26,[255,214,160],.3);}
+    b.pool(0,-60,86,[255,206,150],.8);b.pool(0,20,70,L[1],.35);}
 };
-(B.mega||[]).forEach(([k,z,x,y,t,h],i)=>{const r=dice(i*991+x);MEGA[k](board(x,y,t),r,h,ZONE[z],near(ZONE[z].wall[i%3],r,5),ZONE[z].light);BOX.push([x,y,k==='farm'?84:k==='hive'?96:116,k==='works'||k==='twin'?72:k==='arch'?62:k==='sign'?48:k==='farm'?84:k==='hive'?84:112,t,h,z,'mega']);});
-(B.bridges||[]).forEach(([z,x,y,l,t,h])=>{const b=board(x,y,t),Z=ZONE[z];b.box(0,0,l,10,h,h+9,mix(Z.wall[0],STEEL,.4),'office',{lit:Z.light[0],seed:l});b.box(0,0,l,10.8,h-1,h,Z.wall[0],NEON,{lit:Z.light[0],power:.7});});
+// the Grid's own big shapes live in structures.js; here they shrink or grow to their plot
+const fit=(b,k,kz)=>({...b,box:(u,v,w,d,lo,hi,...o)=>b.box(u*k,v*k,w*k,d*k,lo*kz,hi*kz,...o),drum:(u,v,q,lo,hi,...o)=>b.drum(u*k,v*k,q*k,lo*kz,hi*kz,...o),beam:(a,c,z,d,e,y,...o)=>b.beam(a*k,c*k,z*kz,d*k,e*k,y*kz,...o),pool:(u,v,...o)=>b.pool(u*k,v*k,...o),halo:(u,v,z,...o)=>b.halo(u*k,v*k,z*kz,...o)});
+T.flag=0;(B.bridges||[]).forEach(([z,x,y,l,t,h])=>{const b=board(x,y,t),Z=ZONE[z];b.box(0,0,l,10,h,h+9,mix(Z.wall[0],STEEL,.4),'office',{lit:Z.light[0],seed:l});b.box(0,0,l,10.8,h-1,h,Z.wall[0],NEON,{lit:Z.light[0],power:.7});});
 
 /* ---------- landmarks and listed places: hand-made models (tools/landmark-models.mjs and build-buildings.mjs) in the same materials ---------- */
-const SOLID=[];
+const {SOLID}=CN.boxes;T.flag=32;
 [...places,...(D.landmarks||[]).map(l=>({...l,mark:1}))].forEach(p=>{const s=B.landmarks[p.id];if(!s)return;const X=(p.lon-B.o[0])*MX,Y=(p.lat-B.o[1])*MY,Z=ZONE[p.district],L=Z.light,old=p.built==='old',home=['northwall','grid','neonward'].includes(p.district);let big=null,n=p.id.length*17;
   s.forEach(q=>{const o=q[0]==='o',[dx,dy,w,d,t,lo,hi,k]=o?[q[1],q[2],q[3]*2,q[3]*2,0,q[5],q[6],q[7]]:q,ex=o?{hole:q[3]?q[4]/q[3]:0,tx:q[8]??1,ty:q[8]??1,round:1}:{tx:q[8]??1,ty:q[9]??1,shear:q[10]||0};n+=7;
     const thin=Math.min(w,d)<9||hi-lo<9;let c,style='flat',lit=L[0],power=1,seed=n;
@@ -168,58 +196,55 @@ const SOLID=[];
     else if(k==='n'){c=[134,82,58];style=thin?'float':'stone';}
     else if(k==='t'){c=[86,150,132];style='float';}
     else if(k==='g'){c=GREEN;style='green';}
+    else if(k==='y'){c=[156,112,42];style='flat';}// a painted crane
     else{c=[40,40,50];style=NEON;lit=k==='r'?RED:k==='h'?[255,95,174]:k==='c5'?[73,224,255]:k==='c'&&p.fc?hex(p.fc):old?[255,214,150]:mix(L[0],WHITE,.15);power=.9;if(!thin){c=mix(Z.wall[0],lit,k==='a'?.12:.5);style=k==='a'?'office':'mono';}}
     T.part({x:X+dx,y:Y+dy,w,d,lo,hi,turn:t*RAD,col:c,style,lit,seed,power,...ex});
-    if(hi-lo>6||w*d>400)SOLID.push([X+dx,Y+dy,w,d,t*RAD,lo,hi,p.id]);
     if(!big||w*d*(hi-lo)>big.v)big={v:w*d*(hi-lo),w,d,hi};});
   const top=Math.max(...s.map(q=>q[6]));if(top>150)T.glow(1,X,Y,top,20,old?[255,214,150]:RED,.55,1);
   if(!/bridge|verrazzano/.test(p.id))T.glow(0,X,Y,.6,Math.max(34,Math.max(big.w,big.d)*1.15),old?[255,190,110]:p.fc?hex(p.fc):L[0],p.mark?.42:.6,1);});
-(B.runs||[]).forEach(r=>{const Z=ZONE[r.d],wall=r.id==='wall-line';r.s.forEach(([x1,y1,x2,y2],i)=>{const l=Math.hypot(x2-x1,y2-y1);if(l<2)return;const b=board((x1+x2)/2,(y1+y2)/2,Math.atan2(y2-y1,x2-x1)/RAD),o={lod:1};
+T.flag=0;(B.runs||[]).forEach(r=>{const Z=ZONE[r.d],wall=r.id==='wall-line';r.s.forEach(([x1,y1,x2,y2],i)=>{const l=Math.hypot(x2-x1,y2-y1);if(l<2)return;const b=board((x1+x2)/2,(y1+y2)/2,Math.atan2(y2-y1,x2-x1)/RAD),o={lod:1};
   if(wall){b.box(0,0,l+4,9,0,r.top,[86,80,74],'flat',{...o,ty:.55});b.box(0,0,l+2,5.4,r.top,r.top+1.4,Z.wall[0],NEON,{...o,lit:Z.light[0],power:.6});for(let u=-l/2+14;u<l/2;u+=42){b.box(u,0,5,13,0,r.top*.86,[72,66,62],'flat',{...o,ty:.6});}if(i%3===0)b.halo(0,0,r.top+4,16,Z.light[1],.5);}
   else{b.box(0,0,l+9,r.w,r.base,r.top,[62,64,62],'flat',o);for(const v of [-1,1])b.box(0,v*r.w/2,l+5,.9,r.top,r.top+1.4,Z.wall[0],NEON,{...o,lit:Z.light[0],power:.65});for(let u=-l/2+10;u<l/2;u+=38)b.box(u,0,4,r.w*.6,0,r.base,[52,54,52],'flat',{lod:2});if(i%4===0)b.box(0,0,Math.min(l,22),r.w*.7,r.top,r.top+1.6,GREEN,'green',{lod:2});}});});
 
+if(KO){CITINET_KIT({T,board,ZONE,near,mix,dice,NEON,STEEL,RUST,GREEN,RED,TANK});}
+T.flag=64;(B.mega||[]).forEach(([k,z,x,y,t,h],i)=>{const r=dice(i*991+x);if(KO&&KITSHAPE[k])KITSHAPE[k](fit(board(x,y,t),.72,grow(k,h)));else(MEGA[k]||MEGA.block)(board(x,y,t),r,h,ZONE[z],near(ZONE[z].wall[i%3],r,5),ZONE[z].light);});T.flag=0;
 /* ---------- on the map ---------- */
 const under=map.getLayer('stn-label')?'stn-label':'water-label';
 // labels painted on the ground go under the buildings, routes and signs stay on top
-['water-label','park-label','st-label','st-label-minor','ferry-label'].forEach(l=>map.getLayer(l)&&map.moveLayer(l,'hood'));
+['water-label','park-label','ferry-label'].forEach(l=>map.getLayer(l)&&map.moveLayer(l,'hood'));
 T.start('hood',map.getLayer('ferry')?'ferry':'hood');
-['route-case','route-glow','route-line','route-dash'].forEach(l=>map.getLayer(l)&&map.moveLayer(l,'hood'));
 T.layer.still=matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /* what stands under this point of the screen? A landmark or place gives {id}, an ordinary building gives {b} */
 CN.pick3D=pt=>{if(!on||map.getZoom()<12.9)return null;const r=T.ray(pt);if(!r)return null;let best=2,out=null;
-  SOLID.forEach(s=>{const t=T.hit(r,s[0],s[1],s[2],s[3],s[4],s[5],s[6]);if(t!==null&&t<best){best=t;out={id:s[7]};}});
-  BOX.forEach((q,i)=>{const t=T.hit(r,q[0],q[1],q[2],q[3],q[4]*RAD,0,q[5]);if(t!==null&&t<best){best=t;out={b:i};}});return out;};
-CN.building=i=>{const q=BOX[i];return q&&{x:q[0],y:q[1],w:q[2],d:q[3],turn:q[4],h:q[5],zone:q[6],mega:q[7]==='mega',lon:B.o[0]+q[0]/MX,lat:B.o[1]+q[1]/MY};};
-CN.lightUp=b=>T.select(b&&{x:b.x,y:b.y,w:b.w,d:b.d,h:b.h,turn:b.turn*RAD},b?mix(col[b.zone],WHITE,.35):null);
-CN.T3=T;T.layer.phone=CN.phone;CN.origin=B.o;CN.count3D=()=>T.layer.drawn;
+  SOLID.forEach(s=>{const t=T.hit(r,s[0],s[1],s[2],s[3],s[4]*RAD,s[5],s[6]);if(t!==null&&t<best){best=t;out={id:s[7]};}});
+  BOX.forEach((q,i)=>{const t=T.hit(r,q[0],q[1],q[2],q[3],q[4]*RAD,0,q[5]);if(t!==null&&t<best){best=t;out=q[8]?{id:q[8]}:{b:i};}});return out;};
+CN.T3=T;T.layer.phone=CN.phone;CN.count3D=()=>T.layer.drawn;
 
 /* the 3D switch. If the map is still flying to a shared link, the tilt waits: it would stop the flight halfway */
 const btn=document.getElementById('b3d'),KEEP=['st-minor','st-major','st-exwy','st-flow','street-glow','sub','dist-pat'].filter(l=>map.getLayer(l)).map(l=>{const p=l==='dist-pat'?'fill-opacity':'line-opacity';return [l,p,map.getPaintProperty(l,p)];});
 // same opacity as before up to zoom 13.1, then down to (almost) nothing at 13.7
-const fade=(val,l)=>{const end=l==='sub'?.62:0,out=[];let last=null;for(let i=3;i<val.length;i+=2){if(val[i]<13.1){out.push(val[i],val[i+1]);last=val[i+1];}}return ['interpolate',['linear'],['zoom'],...out,13.1,last,13.7,end];};
-let on=false,streets=false,laid=false;
+const fade=(val,l)=>{const end=l==='sub'?.10:0,out=[];let last=null;for(let i=3;i<val.length;i+=2){if(val[i]<13.1){out.push(val[i],val[i+1]);last=val[i+1];}}return ['interpolate',['linear'],['zoom'],...out,13.1,last,13.7,end];};
+let on=false,streets=false,laid=false;CN.is3D=()=>on;
 function set(v,move,keep=true){on=v;btn.setAttribute('aria-pressed',String(v));T.show(v);
-  ['marks','marks-big'].forEach(l=>map.setPaintProperty(l,'icon-opacity',v?['interpolate',['linear'],['zoom'],13.4,1,14,0]:1));// up close the model itself is the sign
-  if(!v)CN.lightUp(null);
-  // the drawn street lines hand over to the 3D streets as you zoom in
+    // the drawn street lines hand over to the 3D streets as you zoom in
   KEEP.forEach(([l,prop,val])=>map.setPaintProperty(l,prop,v&&streets?fade(val,l):val));
-  map.setMaxPitch(v?65:0.01);if(move){const tilt=()=>map.easeTo({pitch:on&&map.getZoom()>10.9?52:0,bearing:CN.BEARING,duration:700});map.isMoving()?map.once('moveend',tilt):tilt();}if(keep)try{localStorage.setItem('cn-3d',v?'1':'0');}catch(_){}
+  map.setMaxPitch(v?65:0.01);map.setVerticalFieldOfView(v?(innerWidth<innerHeight?32:28):36.87);CN.look&&CN.look();if(move){const tilt=()=>map.easeTo({pitch:CN.pitch(),bearing:CN.bearing(),duration:700});map.isMoving()?map.once('moveend',tilt):tilt();}if(keep)try{localStorage.setItem('cn-3d-night',v?'1':'0');}catch(_){}
   map.dragRotate[v?'enable':'disable']();map.touchPitch[v?'enable':'disable']();map.touchZoomRotate[v?'enableRotation':'disableRotation']();}
 btn.hidden=false;btn.onclick=()=>set(!on,true);
 /* stage 0: buildings, 1: also the streets, 2: also everything small. See pace() in index.html */
 CN.most=CN.light>1?0:CN.light?1:2;CN.stage=0;CN.setStage=n=>{const was=streets;CN.stage=n;T.layer.bare=n<1;T.layer.lite=n<2;streets=n>0&&laid;if(was!==streets)set(on,false,false);try{n?localStorage.setItem('cn-stage',n):localStorage.removeItem('cn-stage');}catch(_){}CN.around&&CN.around();map.triggerRepaint();};
-let want=true;try{want=localStorage.getItem('cn-3d')!=='0';}catch(_){}
+let want=true;try{want=localStorage.getItem('cn-3d-night')!=='0';}catch(_){}
 if(CN.light>4)want=false;T.layer.few=CN.light>3;
 CN.setStage(CN.phone?0:CN.most);set(want,want,CN.light<5);
 btn.addEventListener('click',()=>{try{if(on&&CN.light>4)localStorage.setItem('cn-less',4);}catch(_){}});// asked for the buildings back: start with them next time too
 if(CN.light){const c=document.getElementById('modechip');if(c){c.textContent=['','FEWER DETAILS AFTER A CRASH','BUILDINGS ONLY AFTER A CRASH','BUILDINGS ONLY AFTER A CRASH','LARGE BUILDINGS ONLY AFTER A CRASH','FLAT MAP AFTER A CRASH · 3D IS UNDER LAYERS'][CN.light];c.classList.add('on');setTimeout(()=>c.classList.remove('on'),6000);}}
-CN.set3D=set;CN.is3D=()=>on;
+CN.set3D=set;CN.look&&CN.look();
 // the buildings stand; now lay the streets, squares and waterfront between them, in the background
 if(window.CITINET_GROUND){CN.laying=true;CN.streets3D=new Promise(ok=>setTimeout(ok,250)).then(()=>window.CITINET_GROUND(CN,T,{ZONE,board,near,mix,dice,BOX,STEEL,RUST,GREEN,RED})).then(n=>{laid=true;CN.setStage(CN.stage);return n;}).catch(e=>console.warn('CitiNet: streets off',e)).finally(()=>{CN.laying=false;});}
-// the whole city reads better flat; tilt comes back when you zoom in
-let auto=false;map.on('zoomend',e=>{if(!on||auto)return;const z=map.getZoom(),p=map.getPitch();if((z<10.9&&p>5)||(z>=11.4&&p<5)){auto=true;map.easeTo({pitch:z<10.9?0:52,duration:500});map.once('moveend',()=>auto=false);}});
+// the whole city reads better from straight above, the zones from half way, the streets from low down: the tilt follows when you zoom past a limit
+const band=z=>z<10.9?0:z<12.7?1:2;let auto=false,at=band(map.getZoom());map.on('zoomend',()=>{const n=band(map.getZoom());if(!on||auto||n===at)return;at=n;auto=true;map.easeTo({pitch:CN.pitch(),duration:500});map.once('moveend',()=>auto=false);});
 const needle=document.getElementById('needle'),compass=needle.closest('.compass');
 map.on('rotate',()=>{needle.style.transform=`rotate(${-map.getBearing()}deg)`;});
-compass.style.cursor='pointer';compass.setAttribute('role','button');compass.setAttribute('aria-label','Turn the map back');compass.onclick=()=>map.easeTo({bearing:CN.BEARING,duration:500});
+compass.style.cursor='pointer';compass.setAttribute('role','button');compass.setAttribute('aria-label','Turn the map back');compass.onclick=()=>map.easeTo({bearing:CN.bearing(),duration:500});
 };

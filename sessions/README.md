@@ -15,6 +15,7 @@ Files starting with `_` (like `_example.json`) are ignored. Copy `_example.json`
 | `update` | Change a place by its `id`: `visited`, `name`, `tag`, `text`, `type`, or move it. |
 | `remove` | Ids of places to take off the map. |
 | `keepNew` | Ids that keep their NEW tag one more session. All other NEW tags are cleared. |
+| `now` | Ids of the places that matter now, for everyone: they get the amber pin. Replaces the last list; `[]` empties it. Only what the players know about. |
 | `rumors` | `add` / `remove` street tags (fuzzy circles; `radius` in meters, default 175). |
 | `homes` | Move a crew home: `id` plus a location, optional `note`. |
 | `stamp` | Optional. Defaults to `UPDATED AFTER SESSION <n>`. |

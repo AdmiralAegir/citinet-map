@@ -198,7 +198,7 @@ function apply(file, S, log) {
   const n = S.session; const W = `${path.basename(file)}`;
   if (!Number.isInteger(n) || n < 1) throw new Error(`${W}: "session" must be the session number, e.g. 11`);
   const known = k => k in S;
-  for (const k of Object.keys(S)) if (!['session','stamp','add','update','remove','keepNew','rumors','homes'].includes(k) && !k.startsWith('_'))
+  for (const k of Object.keys(S)) if (!['session','stamp','add','update','remove','keepNew','now','rumors','homes'].includes(k) && !k.startsWith('_'))
     throw new Error(`${W}: unknown section "${k}"`);
   for (const sec of ['add', 'update']) (S[sec] || []).forEach((r, i) => scan(r, `${W} ${sec} #${i + 1}`));
   ((S.rumors || {}).add || []).forEach((r, i) => scan(r, `${W} rumors.add #${i + 1}`));
@@ -262,6 +262,10 @@ function apply(file, S, log) {
     const loc = locate(r, where, h); if (loc) Object.assign(h, loc);
     log.push(`- Home updated: ${h.pc}`);
   });
+  if (S.now) {
+    const bad = S.now.find(id => !D.places.some(p => p.id === id)); if (bad) throw new Error(`${W} now: no place with id "${bad}"`);
+    D.now = S.now; log.push(`- Matters now: ${S.now.map(id => D.places.find(p => p.id === id).name).join(', ') || 'nothing'}`);
+  }
   D.stamp = S.stamp || `UPDATED AFTER SESSION ${n}`;
   if (!D.applied.includes(n)) D.applied.push(n);
 }
@@ -274,8 +278,9 @@ function serialize() {
   out.push(`  applied: ${line(D.applied)},`);
   out.push(`  districts: ${JSON.stringify(D.districts, null, 2).replace(/\n/g, '\n  ')},`);
   if (D.checkpoints) out.push(`  // route planner: known checkpoints and the time they add. enter = one zone, between = the line between two zones\n  checkpoints: ${JSON.stringify(D.checkpoints, null, 2).replace(/\n/g, '\n  ')},`);
+  if (D.now) out.push(`  // places the GM keeps in sight for everyone: they get the amber pin. Only what the players know about\n  now: ${line(D.now)},`);
   if (D.logosFar) out.push(`  // where a zone's logo stands in the whole-city view, when its own spot is too crowded\n  logosFar: ${line(D.logosFar)},`);
-  if (D.landmarks) out.push(`  // landmarks: buildings to find your way by. built: "old" is from old New York, "new" was built in the decades before 2076. size: 1 is visible from far away, 3 only up close.\n  // Each one has a 3D model in tools/landmark-models.mjs\n  landmarks: [\n${D.landmarks.map(x => '    ' + line(x)).join(',\n')}\n  ],`);
+  if (D.landmarks) out.push(`  // landmarks: buildings to find your way by. built: "old" is from old New York, "new" was built in the decades before 2076. size: 1 is visible from far away, 3 only up close.\n  // Each one has a 3D model in tools/landmark-models.mjs, except the ones with "own": structures.js and city3d.js draw those\n  landmarks: [\n${D.landmarks.map(x => '    ' + line(x)).join(',\n')}\n  ],`);
   for (const k of ['places', 'rumors', 'homes', 'neighborhoods'])
     out.push(`  ${k}: [\n${D[k].map(x => '    ' + line(x)).join(',\n')}\n  ],`);
   out.push(`  factions: ${JSON.stringify(D.factions, null, 2).replace(/\n/g, '\n  ')},`);

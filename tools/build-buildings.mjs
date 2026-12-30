@@ -7,10 +7,12 @@ import vm from 'node:vm';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {MODELS} from './landmark-models.mjs';
+import {swapShapes,moveBig,MEGA_KINDS,pack} from './zone-shapes.mjs';
 const ROOT=path.join(path.dirname(fileURLToPath(import.meta.url)),'..');
 const ctx={window:{}};vm.createContext(ctx);
 for(const f of ['streets.js','geo.js','data.js'])vm.runInContext(fs.readFileSync(path.join(ROOT,f),'utf8'),ctx);
 const {CITINET_STREETS:ST,CITINET_GEO:G,CITINET:D}=ctx.window;
+D.landmarks=(D.landmarks||[]).filter(l=>!l.own);// structures.js draws these itself and clears its own ground, so the rest of the city stays as it is
 
 /* the skyline: where the city rises. [lon, lat, height 0 to 1, reach in metres]. Between Midtown and the Ledger it dips, as it always did */
 const PEAKS=[[-73.978,40.7575,1,950],[-73.9685,40.7565,.72,620],[-73.9835,40.7655,.8,560],[-74.0015,40.7535,.72,420],[-73.987,40.7475,.5,520],[-74.0105,40.7073,1,430],[-74.0065,40.7125,.7,330],[-73.985,40.6925,.55,480],[-73.943,40.7475,.62,520],[-73.9615,40.7205,.3,420],
@@ -81,7 +83,7 @@ const LM={
   'winter-garden':[[0,0,90,60,M,0,18,'g'],[0,0,60,40,M,18,30,'g']],
   'orchid-hq':[...tiers(70,60,360,3,45),[0,0,20,20,45,360,430,'w']],
   'yards':[[0,0,130,90,20,0,12,'b'],[-40,10,10,10,20,0,75,'w'],[0,24,95,7,20,75,82,'a'],[40,38,10,10,20,82,95,'a']],
-  'redline-wharf':[-90,0,90].flatMap((o,i)=>[[o*.5-14,o*.86,6,6,30,0,60+i*18,'w'],[o*.5+14,o*.86,6,6,30,0,60+i*18,'w'],[o*.5-20,o*.86,90,7,30,60+i*18,67+i*18,'a'],[o*.5,o*.86+12,24,10,30,8,20,'a']]),
+  'redline-wharf':[-90,0,90].flatMap((o,i)=>[[o*.5-14,o*.86,6,6,30,0,60+i*18,'y'],[o*.5+14,o*.86,6,6,30,0,60+i*18,'y'],[o*.5-20,o*.86,90,7,30,60+i*18,67+i*18,'y'],[o*.5,o*.86+12,24,10,30,8,20,'b']]),
   'afterimage':[[0,0,110,60,30,0,18,'b'],[0,0,114,64,30,18,21,'a'],[30,0,24,24,30,21,60,'w']],
   'iron-dragon-yard':[[0,0,100,70,40,0,14,'k'],[-25,0,26,26,40,14,120,'b'],[25,0,26,26,40,14,90,'b'],[-25,0,36,36,40,120,125,'r'],[25,0,36,36,40,90,95,'r']],
   'complexes':[[-75,0,46,110,0,0,190,'b'],[0,0,46,110,0,0,240,'b'],[75,0,46,110,0,0,170,'b'],[0,0,196,16,0,90,98,'a'],[-75,0,49,113,0,190,195,'a'],[0,0,49,113,0,240,245,'a'],[75,0,49,113,0,170,175,'a']],
@@ -127,8 +129,8 @@ const MEGA={
   velvet:    {n:5, kind:['sign','garden'],h:[130,200],apart:600},
   northwall: {n:7, kind:['block','hive','round'],h:[150,240],apart:900},
   scrapwick: {n:7, kind:['works','farm','works','hive'],h:[100,170],apart:900},
-  harborline:{n:6, kind:['works','farm','round'],h:[100,160],apart:800},
-  grid:      {n:15,kind:['block','round','farm','arch'],h:[190,400],apart:1500},
+  harborline:{n:6, kind:MEGA_KINDS.harborline,h:[100,160],apart:800},
+  grid:      {n:15,kind:MEGA_KINDS.grid,h:[190,400],apart:1500},
   verge:     {n:4, kind:['farm','round'],h:[90,150],apart:2600}
 };
 const quiet=[...D.landmarks||[]].filter(l=>ALONE[l.id]).map(l=>[...xy([l.lon,l.lat]),ALONE[l.id]+90]);// islands and squares that stay as they are
@@ -157,7 +159,7 @@ const hash=(a,b)=>{let t=Math.imul(a*374761393+b*668265263|0,1274126177);t^=t>>>
 // slow, smooth chance: neighbouring blocks get the same answer, so parts of a zone have a character of their own
 const drift=(x,y,s,q=0)=>{const X=x/s,Y=y/s,i=Math.floor(X),j=Math.floor(Y),f=X-i,g=Y-j,u=f*f*(3-2*f),v=g*g*(3-2*g);return (hash(i+q*97,j)*(1-u)+hash(i+1+q*97,j)*u)*(1-v)+(hash(i+q*97,j+1)*(1-u)+hash(i+1+q*97,j+1)*u)*v;};
 /* kinds of mass; city3d.js draws each of them */
-const KINDS=['rows','wall','houses','stone','podium','steps','split','crown','mono','drum','frame','plug','stilts','arcology','slab','shed','works','containers','office','terrace','carpet','fin','shard','twist','bundle','gate','graft','pile','dome','tanks','hulk','cool','ring','cross','zig','hall','mill','glass','ship'],KI=Object.fromEntries(KINDS.map((k,i)=>[k,i]));
+const KINDS=['rows','wall','houses','stone','podium','steps','split','crown','mono','drum','frame','plug','stilts','arcology','slab','shed','works','containers','office','terrace','carpet','fin','shard','twist','bundle','gate','graft','pile','dome','tanks','hulk','cool','ring','cross','zig','hall','mill','glass','ship','racks','cold','silos','stacks'],KI=Object.fromEntries(KINDS.map((k,i)=>[k,i]));
 const arcs=[],apart=(x,y,m)=>!arcs.some(q=>Math.hypot(q[0]-x,q[1]-y)<m)&&arcs.push([x,y]);// cities in one building: rare, and never close together
 const out=[],lots=[],pods=[],n=Object.fromEntries(ids.map(i=>[i,0]));let group=0;
 const known=[...D.neighborhoods,...D.places,...(D.landmarks||[]).filter(l=>!/verrazzano|fresh|laguardia|skyport/.test(l.id))].map(n=>xy([n.lon,n.lat]));
@@ -293,12 +295,12 @@ function block(cells,id,z){
  for(let i=W+1;i<W*H-W-1;i++){if(!free[i]||lab[i])continue;const c=flood(i,++id),A=c.length*R*R;if(A<420)continue;const v={};for(let q=0;q<c.length;q+=5)v[zone[c[q]]]=(v[zone[c[q]]]||0)+1;const zi=+Object.entries(v).sort((a,b)=>b[1]-a[1])[0][0];if(!zi)continue;const z=ids[zi-1];
   block(c,id,z);}}
 console.log('blocks built:',JSON.stringify(n));
+console.log('swapped in the port and the yards:',swapShapes(out,ids,KINDS));{const left=moveBig(out,mega);out.length=0;for(const b of left)out.push(b);}
 /* the upper level: bridges that tie neighbouring bases together over the side streets */
 const bridges=[];{const used=new Set();for(const [i,p] of pods.entries())for(let j=i+1;j<pods.length;j++){const q=pods[j],dx=q[0]-p[0],dy=q[1]-p[1],l=Math.hypot(dx,dy);if(l<58||l>105||q[2]!==p[2])continue;const t=p[4]*Math.PI/180,u=dx*Math.cos(t)+dy*Math.sin(t);if(Math.abs(u)>12||used.has(i+'x')&&used.has(j+'x'))continue;used.add(i+'x');used.add(j+'x');bridges.push([p[2],Math.round((p[0]+q[0])/2),Math.round((p[1]+q[1])/2),Math.round(l-30),Math.round(Math.atan2(dy,dx)*180/Math.PI),Math.round(Math.min(p[3],q[3])-9)]);}}
 // written small: every number as text, 5 bits at a time (the same way as streets.js); city3d.js reads it back
-const num=v=>{let q=v<0?-v*2-1:v*2,s='';while(q>=32){s+=String.fromCharCode(48+(32|(q&31)));q=Math.floor(q/32);}return s+String.fromCharCode(48+q);};
 out.sort((a,b)=>Math.floor(a[1]/600)-Math.floor(b[1]/600)||a[0]-b[0]);
-let px=0,py=0,text='';out.forEach(b=>{text+=num(b[0]-px)+num(b[1]-py)+num(b[2]*2)+num(b[3]*2)+num(Math.round(b[4]*10))+b.slice(5).map(num).join('');px=b[0];py=b[1];});
+let px=0,py=0;const text=pack(out);
 {const a=(D.landmarks||[]).find(l=>l.id==='washington-arch');if(a){const [x,y]=xy([a.lon,a.lat]),c=Math.cos(M*Math.PI/180),s=Math.sin(M*Math.PI/180);for(const [u,v] of [[-62,-30],[62,-30],[-62,8],[62,8],[0,-52]])lots.push([Math.round(x+u*c-v*s),Math.round(y+u*s+v*c),56,34,331,ids.indexOf('velvet')]);}}
 lots.sort((a,b)=>Math.floor(a[1]/800)-Math.floor(b[1]/800)||a[0]-b[0]);px=py=0;const flatLots=[];lots.forEach(b=>{flatLots.push(b[0]-px,b[1]-py,...b.slice(2));px=b[0];py=b[1];});
 const js='/* Invented 2077 buildings. Built by tools/build-buildings.mjs; do not edit. */\nwindow.CITINET_BUILDINGS='+JSON.stringify({o:[LON0,LAT0],zones:ids,kinds:KINDS,n:out.length,b:text,lots:flatLots,landmarks,runs,mega,bridges})+';\n';
