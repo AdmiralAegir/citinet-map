@@ -20,9 +20,21 @@ CN.frame=(b,t)=>{box=b||null;tag=t||null;light();draw();map.triggerRepaint();};
 
 /* ---------- a route: the streets light up, the rest steps back ---------- */
 let way=null,chips=[];
-const chip=(ll,html,cls,anchor,offset)=>{const e=document.createElement('div');e.className='rchip '+(cls||'');e.innerHTML=html;chips.push(new maplibregl.Marker({element:e,anchor:anchor||'left',offset:offset||[16,0]}).setLngLat(ll).addTo(map));};
+const chip=(ll,html,cls,anchor,offset,spots)=>{const e=document.createElement('div');e.className='rchip '+(cls||'');e.innerHTML=html;const m=new maplibregl.Marker({element:e,anchor:CN.phone?'center':anchor||'left',offset:CN.phone?[0,0]:offset||[16,0]}).setLngLat(ll).addTo(map);m.spots=spots||[ll];chips.push(m);if(CN.phone)e.style.visibility='hidden';};
+/* on a phone there is little room: every sign takes the spot beside its point that covers the fewest names */
+const NAMES=['dist-label','homes','pins','pins-top','marks-big'],DIRS=[[1,0],[-1,0],[0,-1],[0,1],[1,-1],[-1,-1],[1,1],[-1,1],[.4,1],[-.4,1],[.4,-1],[-.4,-1]];let wait=0;
+function settle(){if(!way||!chips.length)return;const see=CN.visible(),W=map.getContainer().clientWidth,H=map.getContainer().clientHeight-see.bottom,sign=$('here').getBoundingClientRect(),taken=[[sign.left,sign.top,sign.right,sign.bottom]],on=l=>map.getLayer(l),names=NAMES.filter(on);
+  // the big pin and its name can still be fading in, so their room is set aside beforehand
+  const g=D.places.find(x=>x.id===way.end.id);if(g){const p=map.project([g.lon,g.lat]);taken.push([p.x-22,p.y-70,p.x+22,p.y],[p.x+34,p.y-60,p.x+37+g.name.length*7.6,p.y-34,12]);}
+ 
+  [...chips].reverse().forEach(m=>{const e=m.getElement(),w=e.offsetWidth/2,h=e.offsetHeight/2;let best=1e9,pick=null;
+    m.spots.forEach((ll,i)=>{const p=map.project(ll);[1,1.8,2.6].forEach(far=>DIRS.forEach((d,k)=>{const o=[d[0]*(w+13*far),d[1]*(h+13*far)],x=p.x+o[0],y=p.y+o[1],b=[x-w,y-h,x+w,y+h],hit=l=>map.queryRenderedFeatures([[b[0]-3,b[1]-3],[b[2]+3,b[3]+3]],{layers:l}).length;
+      let c=i*.6+k*.1+far+(b[0]<4||b[2]>W-4||b[1]<58||b[3]>H-4?90:0)+taken.reduce((n,t)=>n+(b[0]<t[2]+4&&b[2]>t[0]-4&&b[1]<t[3]+4&&b[3]>t[1]-4?t[4]||40:0),0);if(c<best)c+=hit(names)*20+(on('route-line')&&hit(['route-line'])?9:0);if(c<best){best=c;pick={ll,o,b};}}));});
+    if(pick){m.setLngLat(pick.ll).setOffset(pick.o);taken.push(pick.b);}e.style.visibility='';});}
+const later=t=>{clearTimeout(wait);wait=setTimeout(()=>{settle();wait=setTimeout(settle,1500);},t);};// once more when the names have faded in
+map.on('moveend',e=>{if(CN.phone&&way&&!e.originalEvent)later(350);});
 /* r: {pts:[[lon,lat],...], time, dist, how, start, end, gates:[{at,min}]} or null */
-CN.showRoute=r=>{const had=!!way;way=r;chips.forEach(c=>c.remove());chips=[];if(r){const p=r.pts,q=p[Math.floor(p.length*.5)];const east=CN.phone&&q[0]>(r.start.lon+r.end.lon)/2;chip(q,`<b>${esc(r.time)}</b><small>${esc(CN.phone?r.dist:r.dist+' '+r.how)}</small>`,'',east?'right':'left',east?[-14,0]:[16,0]);r.gates.forEach(g=>chip(g.at,`<b>+${g.min} min</b><small>CHECKPOINT</small>`,'w','right',[-16,0]));if(!CN.phone)chip([r.start.lon,r.start.lat],`<b>${esc(r.start.name)}</b><small>START</small>`,'q','bottom',[0,-14]);if(!D.places.some(x=>x.id===r.end.id))chip([r.end.lon,r.end.lat],`<b>${esc(r.end.name)}</b><small>YOU ARE GOING HERE</small>`,'','bottom',[0,-14]);}
+CN.showRoute=r=>{const had=!!way;way=r;chips.forEach(c=>c.remove());chips=[];if(r){const p=r.pts,at=f=>p[Math.floor(p.length*f)];chip(at(.5),`<b>${esc(r.time)}</b><small>${esc(CN.phone?r.dist:r.dist+' '+r.how)}</small>`,'','left',[16,0],[.5,.4,.6,.3,.7,.2,.8].map(at));r.gates.forEach(g=>chip(g.at,`<b>+${g.min} min</b><small>CHECKPOINT</small>`,'w','right',[-16,0]));if(!CN.phone)chip([r.start.lon,r.start.lat],`<b>${esc(r.start.name)}</b><small>START</small>`,'q','bottom',[0,-14]);if(!D.places.some(x=>x.id===r.end.id))chip([r.end.lon,r.end.lat],`<b>${esc(r.end.name)}</b><small>YOU ARE GOING HERE</small>`,'e','bottom',[0,-14]);if(CN.phone)later(900);}
   CN.goal=r?r.end.id:null;CN.drawPins&&CN.drawPins();document.body.classList.toggle('on-route',!!r);['hood','st-label','st-label-minor'].forEach(l=>map.getLayer(l)&&map.setPaintProperty(l,'text-opacity',r?.35:CN.TXT[l]));look();if(had&&!r){hand=null;steepBtn();if(CN.is3D&&CN.is3D())map.easeTo({pitch:CN.pitch(),duration:600});}};
 function wayLight(){const a=art();if(!a)return;a.dim=way?1:0;CN.T3.routePic(way?way.pts.map(p=>{const m=CN.metres(p[0],p[1]);return [m[0],bend(m[1])];}):null,30);}
 

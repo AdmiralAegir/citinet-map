@@ -92,7 +92,7 @@ function draw(){const r=res[mode];map.getSource('route').setData({type:'FeatureC
   const HOW={car:'BY CAR',transit:'BY TRANSIT',walk:'ON FOOT',av:'BY AV'};
   if(CN.showRoute)CN.showRoute(r?{pts:r.segs.flatMap(s=>s.pts.map(ll)),time:mins(r.t),dist:dist(r.d).toUpperCase(),how:HOW[mode],start:from,end:to,gates:r.checks.map(c=>({at:gate(r.segs,c),min:c.minutes})).filter(g=>g.at)}:null);
   chip();}
-function fit(){const r=res[mode];if(!r)return;const b=new maplibregl.LngLatBounds();r.segs.forEach(s=>s.pts.forEach(p=>b.extend(ll(p))));map.fitBounds(b,{bearing:CN.BEARING,pitch:CN.pitch?CN.pitch(13):0,padding:(p=>({top:p.top+30,bottom:p.bottom+30,left:p.left+20,right:p.right+20}))(pad()),maxZoom:15.4});}
+function fit(){const r=res[mode];if(!r)return;const b=new maplibregl.LngLatBounds();r.segs.forEach(s=>s.pts.forEach(p=>b.extend(ll(p))));map.fitBounds(b,{bearing:CN.BEARING,pitch:CN.pitch?CN.pitch(13):0,padding:(p=>({top:p.top+(CN.phone&&to&&from&&to.lat>from.lat?80:30),bottom:p.bottom+30,left:p.left+20,right:p.right+20}))(pad()),maxZoom:15.4});}
 const chipEl=document.getElementById('routechip');
 function chip(){const r=res[mode];chipEl.classList.toggle('on',!!r&&!(drawer.classList.contains('on')&&dbody.querySelector('.rt')));if(r)chipEl.innerHTML=`<b>${MODES[mode][0]} · ${mins(r.t)}</b> ${esc(from.name)} › ${esc(to.name)}`;}
 
