@@ -332,6 +332,8 @@ const BEARING=14;
 const CORE_C=innerWidth<=700?[-73.984,40.722]:[-73.972,40.712];
 function coreZoom(){const h=Math.max(300,innerHeight-80);return Math.min(12.6,Math.log2(118600*h/19500)+.35);}
 const embedded=!/claude/.test(location.hostname)&&(()=>{try{return window.self!==window.top;}catch(e){return true;}})();
+// a page that works with this map says so in the address; live.js then keeps the line open
+const held=embedded&&/[?&]cn=window\b/.test(location.search)?'window':'';
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const $=id=>document.getElementById(id);
 
@@ -394,7 +396,7 @@ maplibregl.addProtocol('cnglyph',async (p)=>{
   return {data:u.buffer};
 });
 
-const CN={D,G,places:D.places,esc,BEARING,intercept:null,goal:null};// what the other files share
+const CN={held,D,G,places:D.places,esc,BEARING,intercept:null,goal:null};// what the other files share
 /* ---------- derived data ---------- */
 const distIds=Object.keys(D.districts);
 const colorMatch=['match',['get','id']]; distIds.forEach(id=>colorMatch.push(id,D.districts[id].color)); colorMatch.push('#5ac9e6');
@@ -440,7 +442,7 @@ const LIGHT=store.get('cn-less'),PHONE=matchMedia('(pointer:coarse)').matches||i
 try{map=new maplibregl.Map({
   container:'map', canvasContextAttributes:{antialias:devicePixelRatio<2}, pixelRatio:Math.min(devicePixelRatio||1,LIGHT>3?1:LIGHT>2?1.25:LIGHT?1.5:2), bearing:BEARING, center:CORE_C, zoom:coreZoom(),
   maxBounds:[[-75.7,40.1],[-72.3,41.3]], minZoom:8.4, maxZoom:18.5, dragRotate:false, pitchWithRotate:false, touchPitch:false,
-  cooperativeGestures:embedded, attributionControl:false, renderWorldCopies:false,
+  cooperativeGestures:embedded&&held!=='window', attributionControl:false, renderWorldCopies:false,
   locale:{'CooperativeGesturesHandler.WindowsHelpText':'CTRL + SCROLL TO ZOOM THE MAP','CooperativeGesturesHandler.MacHelpText':'⌘ + SCROLL TO ZOOM THE MAP','CooperativeGesturesHandler.MobileHelpText':'USE TWO FINGERS TO MOVE THE MAP'},
   style:{version:8,glyphs:'cnglyph://{fontstack}/{range}',sources:{},layers:[{id:'bg',type:'background',paint:{'background-color':'#04060b'}}]}
 });}catch(e){fatal('DISPLAY NOT SUPPORTED','This map needs WebGL. Try another browser, or turn on hardware acceleration.');throw e;}
@@ -536,11 +538,12 @@ function addExtras(){
   // the flat city first, then the 3D one. A phone keeps the flat map until somebody asks for 3D: that saves it a lot of work
   const three=()=>three.busy||(three.busy=Promise.all([js('structures.js'),js('night.js')]).catch(()=>{}).then(()=>Promise.all([js('render3d.js'),js('ground3d.js'),js('city3d.js')])).then(()=>{window.CITINET_3D(CN);CN.ready3D&&CN.ready3D();}).catch(e=>console.warn('CitiNet: 3D off',e)));
   const wants=()=>{try{return localStorage.getItem('cn-3d-night')==='1';}catch(_){return false;}};
+  const line=()=>{if(held)js('live.js').then(()=>window.CITINET_LIVE(CN)).catch(e=>console.warn('CitiNet: no line to the page',e));};
   CN.pitch=z=>CN.is3D&&CN.is3D()&&(z||map.getZoom())>10.9?50:0;CN.bearing=()=>BEARING;// simple ones, until focus.js brings its own
   js('buildings.js').then(()=>Promise.all([js('boxes.js'),js('structures.js').catch(()=>{})])).then(()=>{window.CITINET_BOXES(CN);return js('atlas.js');}).then(()=>window.CITINET_ATLAS(CN)).catch(e=>console.warn('CitiNet: atlas off',e))
     .then(()=>js('focus.js')).then(()=>window.CITINET_FOCUS(CN)).catch(e=>console.warn('CitiNet: focus off',e))
     .then(()=>js('register.js')).then(()=>window.CITINET_REGISTER(CN)).catch(e=>console.warn('CitiNet: names off',e))
-    .then(()=>{if(cur&&['place','mark'].includes(cur.kind))frameOn(cur.id);if(CN.origin&&(!PHONE||wants()&&LIGHT<5))return three();const b=$('b3d');b.hidden=!CN.origin;b.onclick=()=>{b.onclick=null;b.disabled=true;try{localStorage.setItem('cn-3d-night','1');}catch(_){}three().finally(()=>b.disabled=false);};});
+    .then(()=>{line();if(cur&&['place','mark'].includes(cur.kind))frameOn(cur.id);if(CN.origin&&(!PHONE||wants()&&LIGHT<5))return three();const b=$('b3d');b.hidden=!CN.origin;b.onclick=()=>{b.onclick=null;b.disabled=true;try{localStorage.setItem('cn-3d-night','1');}catch(_){}three().finally(()=>b.disabled=false);};});
 }
 
 /* ---------- interactions ---------- */
@@ -800,7 +803,7 @@ function glMovers(){const c3=c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16)/255),
 function tickAnim(now){
   requestAnimationFrame(tickAnim);
   // a phone on the table doesn't need moving trains: after 45 seconds without a touch the city holds still and the battery rests
-  if(!fxOn||document.hidden||moving||now-lastTouch>45000||now-lastData<66||!map.getSource('trains'))return;
+  if(!fxOn||CN.asleep||document.hidden||moving||now-lastTouch>45000||now-lastData<66||!map.getSource('trains'))return;
   const t=(now-animT0)/1000;
   lastData=now;const T3=CN.T3;
   // in the 3D city trains and boats are drawn as lights straight on the graphics card; without it they are ordinary map points, four times a second
@@ -823,7 +826,7 @@ function applyFx(){
 (function boot(){
   let seen=false;try{seen=sessionStorage.getItem('cn-boot')==='1';sessionStorage.setItem('cn-boot','1');}catch(_){}
   const el=$('boot'),log=$('bootlog');
-  if(seen||reduceMotion){el.remove();return;}
+  if(seen||reduceMotion||held){el.remove();return;}
   el.hidden=false;
   const lines=['CITINET PUBLIC NODE // NYC','ESTABLISHING UPLINK ........ <em>OK</em>','CROWNKEY HANDSHAKE ......... <em>TIER-3</em>',`ZONE LAYER ................ <em>${distIds.length} ZONES</em>`,`PUBLIC RECORDS ............ <em>${D.places.length} LISTED</em>`,'<span class="bar" id="bootbar"></span>'];
   log.innerHTML=lines.map(l=>`<span>${l}</span>`).join('\n');
