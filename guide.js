@@ -43,7 +43,7 @@ function sign(){const c=seen(),q=[c.lng,c.lat],zm=map.getZoom();let html='<b>NEW
 if(zm>=11.7){const z=zoneAt(q);if(z){const h=zm>=13?nearest(q,hoods.filter(n=>n.district===z),1100):null,l=zm>=13.6&&anchor(q,null,700);color=D.districts[z].color;
     const sub=l?'by '+the(lower(l.x.name)):h?h.x.name:'';key=z+sub;html=`<img src="img/logo-${z}.webp" alt="" width="26" height="26"><b>${esc(D.districts[z].name)}</b>${sub?`<span>${esc(sub)}</span>`:''}`;}
     else if(zm>=13.8){key='water';const l=anchor(q,null,900);html=`<b>ON THE WATER</b>${l?`<span>by ${esc(the(lower(l.x.name)))}</span>`:''}`;key+=l?l.x.id:'';}}
-  if(key!==shown){shown=key;here.innerHTML=html;here.style.setProperty('--c',color||'var(--chrome-dim)');}}
+  if(key!==shown){shown=key;here.innerHTML=html;CN.signed&&CN.signed(here.querySelector('b').textContent,(here.querySelector('span')||{}).textContent||'');here.style.setProperty('--c',color||'var(--chrome-dim)');}}
 map.on('moveend',sign);new MutationObserver(sign).observe(drawer,{attributes:true,attributeFilter:['class']});sign();here.hidden=false;
 $('jumpList').innerHTML=Object.keys(D.districts).map(z=>`<button data-z="${z}" style="--c:${D.districts[z].color}"><img src="img/logo-${z}.webp" alt="" width="58" height="58">${esc(D.districts[z].name)}</button>`).join('');
 here.onclick=()=>CN.togglePop(here,$('jumpPop'));
@@ -116,7 +116,7 @@ dbody.addEventListener('input',e=>{if(e.target.id!=='mkName')return;const x=S.pi
 $('pinBtn').hidden=false;$('pinBtn').onclick=()=>panel('all');
 $('close').addEventListener('click',()=>open=null);
 // drag a marker, or hold a spot on the map (or right-click) to drop one there
-let hold=0,lastDrop=0,drag=null;const drop=ll=>{const x=add('note',[+ll.lng.toFixed(5),+ll.lat.toFixed(5)]);if(x){navigator.vibrate&&navigator.vibrate(15);panel(x.id);}};
+let hold=0,lastDrop=0,drag=null;const drop=ll=>{if(CN.held==='quick')return;const x=add('note',[+ll.lng.toFixed(5),+ll.lat.toFixed(5)]);if(x){navigator.vibrate&&navigator.vibrate(15);panel(x.id);}};
 const under=(pt,r)=>{const f=map.queryRenderedFeatures([[pt.x-r,pt.y-r],[pt.x+r,pt.y+r]],{layers:['mine']});return f.length?f[0].properties.id:null;};
 const where=id=>S.crew[id]||(S.pins.find(x=>x.id===id)||{}).p;
 function grab(e,r){const id=under(e.point,r);if(!id)return false;const a=map.project(where(id));drag={id,dx:a.x-e.point.x,dy:a.y-e.point.y,x:e.point.x,y:e.point.y,on:false,p:null};e.preventDefault();return true;}

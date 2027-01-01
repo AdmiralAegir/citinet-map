@@ -1,6 +1,6 @@
-/* The line between this map and a page that holds it in a frame (?cn=window). On its own the map never loads this file.
+/* The line between this map and a page that holds it in a frame (?cn=window, or ?cn=quick for a low strip, see quick.js). On its own the map never loads this file.
    The map stays its own app: it only answers a few messages, {cn:1, t:'...'}, and leaves out every one it doesn't know.
-   From the page: hello {slot:[w,h]}, show {on}, bench {three}. To the page: here, ready {ms,slot}, slot {slot}, bench {...}. */
+   From the page: hello {slot:[w,h]}, show {on}, focus {kind,id}, bench {three}. To the page: here, ready {ms,slot}, slot {slot}, full {kind,id}, bench {...}. */
 window.CITINET_LIVE=function(CN){
 "use strict";
 const {map}=CN,page=window.parent,V=1;let home=null,room=null;
@@ -9,11 +9,11 @@ const say=(t,m)=>{if(home)page.postMessage({cn:V,t,...m},home);};
 const ON=CN.on={};CN.say=say;
 
 /* the page puts its own City and Battle switch in the top bar: keep a spot free and say where it is */
-const spot=()=>{const r=room.getBoundingClientRect();return [r.left,r.top,r.width,r.height].map(v=>Math.round(v*10)/10);};
+const spot=()=>{const b=CN.spot?CN.spot():(r=>r&&[r.left,r.top,r.width,r.height])(room&&room.getBoundingClientRect());return b?b.map(v=>Math.round(v*10)/10):null;};
 ON.hello=m=>{const [w,h]=Array.isArray(m.slot)?m.slot.map(Number):[0,0];room?.remove();room=null;
-  if(w>0&&w<400&&h>0&&h<60){room=document.createElement('div');room.style.cssText=`flex:none;width:${w}px;height:${h}px`;document.querySelector('.top .brand').after(room);}
-  say('ready',{ms:Math.round(performance.now()),slot:room&&spot()});};
-addEventListener('resize',()=>{if(room)say('slot',{slot:spot()});});
+  if(w>0&&w<400&&h>0&&h<60&&!CN.spot){room=document.createElement('div');room.style.cssText=`flex:none;width:${w}px;height:${h}px`;document.querySelector('.top .brand').after(room);}
+  say('ready',{ms:Math.round(performance.now()),slot:spot()});};
+addEventListener('resize',()=>{if(room||CN.spot)say('slot',{slot:spot()});});
 // out of sight: nothing has to move
 ON.show=m=>{CN.asleep=m.on===false;if(!CN.asleep)map.triggerRepaint();};
 
@@ -33,6 +33,10 @@ ON.bench=async m=>{const t0=performance.now();let ok=true;try{had??=!CN.phone&&l
   const s=d.slice(1).sort((x,y)=>x-y),at=f=>Math.round((s[Math.floor((s.length-1)*f)]||0)*10)/10;
   let gpu='';try{const g=map.getCanvas().getContext('webgl2')||map.getCanvas().getContext('webgl'),x=g.getExtension('WEBGL_debug_renderer_info');gpu=String(g.getParameter(x?x.UNMASKED_RENDERER_WEBGL:g.RENDERER)).slice(0,120);}catch(_){}
   say('bench',{three:!!m.three,ok,open,fps:Math.round(s.length/5),mid:at(.5),slow:at(.95),gpu,size:[innerWidth,innerHeight],dpr:devicePixelRatio,stage:CN.stage??null});};
+
+// the page can ask for one place, zone or landmark
+ON.focus=m=>{if(['place','mark','district','rumor'].includes(m.kind)&&typeof m.id==='string')CN.select(m.kind,m.id,true);};
+if(CN.held==='quick')window.CITINET_QUICK(CN);
 
 addEventListener('message',e=>{const m=e.data;if(e.source!==page||!m||m.cn!==V||typeof m.t!=='string')return;
   if(m.t==='hello'&&!home&&/^https?:/.test(e.origin))home=e.origin;if(e.origin!==home||!Object.hasOwn(ON,m.t))return;
