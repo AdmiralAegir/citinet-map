@@ -1,0 +1,23 @@
+/* What the crew shares on the map: pings, the pointing buttons and the shared route. See share.js */
+.sh-ping{width:0;height:0;pointer-events:none;z-index:5;font-family:var(--ui,var(--head))}
+.sh-ping u{position:absolute;left:-46px;top:-46px;width:92px;height:92px;border-radius:50%;border:3px solid var(--k);opacity:0;animation:shp 1.5s ease-out 4}.sh-ping u:nth-child(2){animation-delay:.5s}.sh-ping u:nth-child(3){animation-delay:1s}
+@keyframes shp{0%{transform:scale(.12);opacity:1}100%{transform:scale(1);opacity:0}}
+.sh-ping b{position:absolute;left:-8px;top:-8px;width:16px;height:16px;border-radius:50%;background:var(--k);border:2px solid #05070b;box-shadow:0 0 0 2px var(--k)}
+.sh-ping span{position:absolute;left:0;top:18px;transform:translateX(-50%);display:flex;align-items:center;gap:6px;white-space:nowrap;background:#0c0e11;border:1px solid var(--k);color:#fff;font-weight:600;font-size:14px;padding:3px 9px 3px 4px}
+.sh-ping.out{visibility:hidden}
+.sh-f{width:22px;height:22px;border-radius:50%;object-fit:cover;object-position:50% 12%;border:1px solid var(--k);display:inline-grid;place-items:center;font:700 13px var(--head);color:var(--k);background:#0c0e11;flex:none}
+.sh-arw{position:absolute;z-index:5;transform:translate(-50%,-50%);display:flex;align-items:center;gap:7px;background:#0c0e11;border:1px solid var(--k);color:#fff;font:600 14px var(--ui,var(--head));padding:4px 10px;cursor:pointer}.sh-arw[hidden]{display:none}.sh-arw svg{width:15px;height:15px;fill:var(--k)}
+.sh-hint{position:absolute;left:50%;top:64px;transform:translateX(-50%);z-index:6;background:#0c0e11;border:1px solid #5b6470;color:#fff;font:600 14px var(--ui,var(--head));padding:7px 13px;white-space:nowrap}.sh-hint[hidden]{display:none}.sh-hint small{color:#98a1ac;font-weight:400;font-size:13px;margin-left:10px}
+.dock .tool span{white-space:nowrap}
+.sh-arm .maplibregl-canvas{cursor:crosshair!important}
+.sh-m .q-hits{width:270px}.q-hits svg{width:17px;height:17px;flex:none;fill:none;stroke:var(--z);stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}.sh-m .q-hits button:first-child:not(:hover){background:none}
+.q-c .q-n{display:block;width:calc(100% - 24px);background:none;border:0;border-bottom:1px dashed #5b6470;color:#fff;font:700 21px/1.2 var(--head);padding:0;margin:1px 0 4px;outline:0}.q-c .q-n:focus{border-color:var(--pc)}
+.q-r .sh-f{width:31px;height:31px;border-width:2px}.q-r span.q-e{cursor:default}.q-r span.q-e span{border:0}
+.sh-bar{--k:#ffc94d;position:absolute;left:12px;bottom:78px;z-index:4;display:flex;align-items:center;gap:13px;max-width:calc(100% - 430px);overflow-x:auto;scrollbar-width:none;white-space:nowrap;background:linear-gradient(90deg,color-mix(in srgb,var(--k) 20%,#071425),#071425 45%);border:1px solid color-mix(in srgb,var(--k) 60%,#1d3348);padding:9px 14px;font:600 16px var(--head);color:var(--text);clip-path:polygon(9px 0,100% 0,100% calc(100% - 9px),calc(100% - 9px) 100%,0 100%,0 9px)}.sh-bar[hidden]{display:none}
+.sh-bar>*{flex:none}.sh-bar .sh-f{width:34px;height:34px;border-width:2px}.sh-bar .who{display:flex;flex-direction:column;line-height:1.1}.sh-bar small{font:400 12px var(--mono);color:#98a9bb}.sh-bar .who b{font-size:19px;color:var(--k)}
+.sh-bar .q-e{display:flex;align-items:center;gap:7px;color:#fff}.sh-bar .q-e i{font:700 13px var(--head);width:21px;height:21px;border-radius:50%;display:grid;place-items:center;background:var(--k);color:#05070b}.sh-bar>svg{width:17px;height:17px;fill:none;stroke:#98a9bb;stroke-width:1.8}
+.sh-bar .n{display:flex;gap:10px;align-items:baseline;color:#fff}.sh-bar .n b{font-size:19px}.sh-bar .n em{font-style:normal;font-size:14px;color:#98a9bb}.sh-bar .gap{display:none}
+.sh-bar button{border:1px solid #2f4a63;background:#0c2034;color:#fff;font:600 14.5px var(--head);padding:6px 12px;cursor:pointer}.sh-bar button:hover{border-color:var(--k)}
+@media(max-width:700px){.sh-bar{max-width:calc(100% - 20px);left:10px;bottom:calc(76px + env(safe-area-inset-bottom))}}
+@media(prefers-reduced-motion:reduce){.sh-ping u{animation:none;opacity:.55}.sh-ping u:nth-child(2){transform:scale(.6)}.sh-ping u:nth-child(3){transform:scale(.3)}}
+@media(max-width:560px){.q-s.sh-m.on{position:relative;left:auto;right:auto;z-index:auto}.sh-m .q-hits{width:min(270px,calc(100vw - 90px))}}

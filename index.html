@@ -538,11 +538,11 @@ map.getCanvas().addEventListener('webglcontextlost',()=>{crashed();store.set(NOT
 function addExtras(){
   CN.TXT=TXT;CN.drawPins=drawPins;Object.assign(CN,{visible:pad,select,togglePop,openDrawer,closeDrawer,pad:padFit,drawer,dbody,crumb,reset:()=>{clearSel();setHash('');}});window.__cn=CN;CN.selected=()=>cur;map.on('rotate',()=>document.body.classList.toggle('turned',Math.abs(((map.getBearing()-(CN.bearing?CN.bearing():BEARING))%360+540)%360-180)>4));
   const js=u=>new Promise((ok,no)=>{const e=document.createElement('script');e.src=u;e.onload=ok;e.onerror=no;document.head.appendChild(e);});
-  js('guide.js').then(()=>{window.CITINET_GUIDE(CN);if(cur&&['place','mark'].includes(cur.kind))select(cur.kind,cur.id,false);return js('routes.js');}).then(()=>{window.CITINET_ROUTES(CN);$('routeBtn').hidden=false;document.body.classList.add('has-routes');}).catch(e=>console.warn('CitiNet: routes off',e));
+  const ways=js('guide.js').then(()=>{window.CITINET_GUIDE(CN);if(cur&&['place','mark'].includes(cur.kind))select(cur.kind,cur.id,false);return js('routes.js');}).then(()=>{window.CITINET_ROUTES(CN);$('routeBtn').hidden=false;document.body.classList.add('has-routes');}).catch(e=>console.warn('CitiNet: routes off',e));
   // the flat city first, then the 3D one. A phone keeps the flat map until somebody asks for 3D: that saves it a lot of work
   const three=()=>three.busy||(three.busy=Promise.all([js('structures.js'),js('night.js')]).catch(()=>{}).then(()=>Promise.all([js('render3d.js'),js('ground3d.js'),js('city3d.js')])).then(()=>{window.CITINET_3D(CN);CN.ready3D&&CN.ready3D();}).catch(e=>console.warn('CitiNet: 3D off',e)));
   const wants=()=>{try{return localStorage.getItem('cn-3d-night')==='1';}catch(_){return false;}};
-  const line=()=>{if(held)js('live.js').then(()=>held==='quick'?js('quick.js'):0).then(()=>window.CITINET_LIVE(CN)).catch(e=>console.warn('CitiNet: no line to the page',e));};
+  const line=()=>{if(held)Promise.all([js('live.js'),ways]).then(()=>js('share.js')).then(()=>held==='quick'?js('quick.js'):0).then(()=>window.CITINET_LIVE(CN)).catch(e=>console.warn('CitiNet: no line to the page',e));};
   CN.pitch=z=>CN.is3D&&CN.is3D()&&(z||map.getZoom())>10.9?50:0;CN.bearing=()=>BEARING;// simple ones, until focus.js brings its own
   js('buildings.js').then(()=>Promise.all([js('boxes.js'),js('structures.js').catch(()=>{})])).then(()=>{window.CITINET_BOXES(CN);return js('atlas.js');}).then(()=>window.CITINET_ATLAS(CN)).catch(e=>console.warn('CitiNet: atlas off',e))
     .then(()=>js('focus.js')).then(()=>window.CITINET_FOCUS(CN)).catch(e=>console.warn('CitiNet: focus off',e))

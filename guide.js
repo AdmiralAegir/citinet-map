@@ -57,8 +57,16 @@ function clean(o){const r={crew:{},pins:[]};if(!o||typeof o!=='object')return r;
   D.homes.forEach(h=>{const p=o.crew&&o.crew[h.id];if(okLL(p))r.crew[h.id]=[+p[0].toFixed(5),+p[1].toFixed(5)];});
   (Array.isArray(o.pins)?o.pins:[]).slice(0,40).forEach((p,i)=>{if(p&&okLL(p.p)&&TYPES[p.t])r.pins.push({id:'pin-'+Date.now().toString(36)+i+Math.floor(Math.random()*1e4),t:p.t,n:String(p.n||'').slice(0,40),p:[+p.p[0].toFixed(5),+p.p[1].toFixed(5)]});});return r;}
 try{S=clean(JSON.parse(localStorage.getItem('cn-markers')||'null'));}catch(_){}
-const save=()=>{try{localStorage.setItem('cn-markers',JSON.stringify(S));saved=true;}catch(_){saved=false;}};
+const save=()=>{if(crew){clearTimeout(tell);tell=setTimeout(sync,250);return;}try{localStorage.setItem('cn-markers',JSON.stringify(S));saved=true;}catch(_){saved=false;}};
 let open=null,offer=null;
+/* inside a page that shares (share.js) the markers belong to the crew: the page keeps them, this only sends what you changed and draws what comes back */
+let crew=null,tell=0;const flatPins=()=>Object.fromEntries([...Object.keys(S.crew).map(id=>['pc-'+id,{id:'pc-'+id,type:'crew',n:'',p:S.crew[id]}]),...S.pins.map(x=>[x.id,{id:x.id,type:x.t,n:x.n.trim(),p:x.p}])]);
+function sync(){clearTimeout(tell);tell=0;if(!crew)return;const now=flatPins();Object.keys(now).forEach(id=>{if(JSON.stringify(now[id])!==JSON.stringify(crew.had[id]))CN.say('pin.save',{pin:now[id]});});Object.keys(crew.had).forEach(id=>{if(!now[id])CN.say('pin.del',{id});});crew.had=now;}
+const byOf=id=>crew&&crew.by[S.crew[id]?'pc-'+id:id],may=id=>!crew||crew.gm||byOf(id)===crew.me||id===crew.me||!byOf(id);
+const placed=id=>{const b=crew&&byOf(id);return b?`<div class="note">Placed by ${esc(crew.name(b))}. Everyone in the crew sees it and can move it.</div>`:'';};
+function shareCrew(list,o){if(!list){if(crew){crew=null;S={crew:{},pins:[]};try{S=clean(JSON.parse(localStorage.getItem('cn-markers')||'null'));}catch(_){}draw();}return;}
+  if(tell)sync();crew={...o,by:{},had:{}};S={crew:{},pins:[]};list.forEach(x=>{crew.by[x.id]=x.by;if(x.t==='crew'){if(D.homes.some(h=>'pc-'+h.id===x.id))S.crew[x.id.slice(3)]=x.p;}else if(TYPES[x.t])S.pins.push({id:x.id,t:x.t,n:x.n,p:x.p});});crew.had=flatPins();draw(drag&&drag.on?drag:undefined);
+  const m=dbody.querySelector('.mkp');if(m&&open&&drawer.classList.contains('on')&&!m.contains(document.activeElement)){if(open==='all'||where(open))panel(open);else if(CN.held==='quick')CN.closeDrawer();else panel('all');}}
 const pinName=p=>p.n||TYPES[p.t][0][0]+TYPES[p.t][0].slice(1).toLowerCase();
 const glyph=t=>`<svg viewBox="0 0 24 24"><path d="${TYPES[t][2]}"/></svg>`;
 // markers are part of the map itself: the same six-sided pin as the listed places, dark inside, a size smaller, and underneath them
@@ -85,16 +93,16 @@ const routeBtns=id=>`<button class="btn rbtn main" data-route="to>${id}">ROUTE T
 function panel(id){CN.reset();open=id;const x=S.pins.find(p=>p.id===id),h=D.homes.find(p=>p.id===id);let s='';
   if(x){crumb.innerHTML='<a data-k="all">MARKERS</a> › '+TYPES[x.t][0];
     s=`<div class="kicker">MARKER</div><label class="mname"><span>Name</span><input id="mkName" maxlength="40" value="${esc(x.n)}" placeholder="${esc(TYPES[x.t][0])}"></label>${types(x.t,'type')}
-      <div class="list"><h5>WHERE IT IS</h5><div class="find">${CN.where(x.p[0],x.p[1])}</div></div><div class="note">Drag the marker to move it.</div><div class="actions">${routeBtns(id)}${crewBtn(x.p)}<button class="btn" data-k="del">DELETE</button></div><div class="crewout"></div>`;}
+      <div class="list"><h5>WHERE IT IS</h5><div class="find">${CN.where(x.p[0],x.p[1])}</div></div>${placed(id)}<div class="note">Drag the marker to move it.</div><div class="actions">${routeBtns(id)}${crewBtn(x.p)}${may(id)?'<button class="btn" data-k="del">DELETE</button>':''}</div><div class="crewout"></div>`;}
   else if(h&&S.crew[id]){crumb.innerHTML='<a data-k="all">MARKERS</a> › CREW';const p=S.crew[id];
-    s=`<div class="kicker">CREW MARKER</div><h2 style="color:${h.color}">${esc(h.pc)}</h2><div class="list"><h5>WHERE THEY ARE</h5><div class="find">${CN.where(p[0],p[1])}</div></div><div class="note">Drag the marker to move ${esc(h.pc)}.</div><div class="actions">${routeBtns(id)}<button class="btn" data-k="home">SEND HOME</button></div>`;}
+    s=`<div class="kicker">CREW MARKER</div><h2 style="color:${h.color}">${esc(h.pc)}</h2><div class="list"><h5>WHERE THEY ARE</h5><div class="find">${CN.where(p[0],p[1])}</div></div>${placed(id)}<div class="note">Drag the marker to move ${esc(h.pc)}.</div><div class="actions">${routeBtns(id)}${may(id)?'<button class="btn" data-k="home">SEND HOME</button>':''}</div>`;}
   else{open='all';crumb.textContent='CITINET::MARKERS';const n=S.pins.length+Object.keys(S.crew).length;
     s=`<h2>Markers</h2>${offer?`<div class="street-word"><small>SHARED WITH YOU</small>This link holds ${offer.pins.length+Object.keys(offer.crew).length} markers.<div class="actions"><button class="btn" data-k="take">SHOW THEM</button><button class="btn" data-k="skip">NOT NOW</button></div></div>`:''}
       <div class="ptext">Add one, then drag it where you want it. You can also hold a spot on the map, or tap a building.</div>${types('','add')}
       <div class="list"><h5>CREW</h5>${D.homes.map(m=>`<div class="row" data-k="${S.crew[m.id]?'open':'place'}" data-id="${m.id}" style="--c:${m.color}"><span class="sw"></span>${esc(m.pc)}<span class="meta">${S.crew[m.id]?esc(CN.short(S.crew[m.id])):'PUT ON MAP'}</span></div>`).join('')}</div>
-      ${S.pins.length?`<div class="list"><h5>YOUR MARKERS</h5>${S.pins.map(p=>`<div class="row" data-k="open" data-id="${p.id}" style="--c:${TYPES[p.t][1]}"><span class="sw"></span>${esc(pinName(p))}<span class="meta">${esc(CN.short(p.p))}</span></div>`).join('')}</div>`:''}
-      ${n?`<div class="actions"><button class="btn" data-k="share">COPY LINK WITH MARKERS</button><button class="btn" data-k="clear">REMOVE ALL</button></div><div class="linkout"></div>`:''}
-      <div class="note">${saved?'Markers are saved on this device. Others only see them if you send the link.':'This browser does not save markers, so they are gone when you close the page.'}</div>`;}
+      ${S.pins.length?`<div class="list"><h5>${crew?'MARKERS':'YOUR MARKERS'}</h5>${S.pins.map(p=>`<div class="row" data-k="open" data-id="${p.id}" style="--c:${TYPES[p.t][1]}"><span class="sw"></span>${esc(pinName(p))}<span class="meta">${esc(CN.short(p.p))}</span></div>`).join('')}</div>`:''}
+      ${n&&(!crew||crew.gm)?`<div class="actions">${crew?'':'<button class="btn" data-k="share">COPY LINK WITH MARKERS</button>'}<button class="btn" data-k="clear">REMOVE ALL</button></div><div class="linkout"></div>`:''}
+      <div class="note">${crew?'The whole crew sees these markers, and so does the stream.':saved?'Markers are saved on this device. Others only see them if you send the link.':'This browser does not save markers, so they are gone when you close the page.'}</div>`;}
   dbody.innerHTML=`<div class="mkp">${s}</div>`;dbody.scrollTop=0;openDrawer();}
 const types=(cur,k)=>`<div class="mtypes">${Object.keys(TYPES).map(t=>`<button data-k="${k}" data-t="${t}" aria-pressed="${t===cur}" style="--c:${TYPES[t][1]}">${glyph(t)}${TYPES[t][0]}</button>`).join('')}</div>`;
 function show(id){panel(id);const p=S.crew[id]||(S.pins.find(x=>x.id===id)||{}).p;if(p)map.easeTo({center:p,zoom:Math.max(map.getZoom(),13.5),padding:CN.visible()});}
@@ -109,14 +117,14 @@ drawer.addEventListener('click',e=>{const t=e.target.closest('[data-k]');if(!t)r
   if(k==='home'){delete S.crew[open];save();draw();return panel('all');}
   if(k==='take'){const n=offer;offer=null;Object.assign(S.crew,n.crew);S.pins=[...S.pins,...n.pins].slice(0,40);save();draw();panel('all');const b=new maplibregl.LngLatBounds();[...Object.values(n.crew),...n.pins.map(p=>p.p)].forEach(p=>b.extend(p));if(!b.isEmpty())map.fitBounds(b,{bearing:CN.BEARING,padding:CN.pad(),maxZoom:14});return;}
   if(k==='skip'){offer=null;return panel('all');}
-  if(k==='clear'){if(!sure){sure=true;t.textContent='TAP AGAIN TO REMOVE ALL';return;}sure=false;S={crew:{},pins:[]};save();draw();return panel('all');}
+  if(k==='clear'){if(!sure){sure=true;t.textContent='TAP AGAIN TO REMOVE ALL';return;}sure=false;if(crew)return CN.say('pins.clear');S={crew:{},pins:[]};save();draw();return panel('all');}
   if(k==='share'){const l=link(),out=drawer.querySelector('.linkout'),see=()=>{out.style.display='block';out.textContent=l;};try{navigator.clipboard.writeText(l).then(()=>{t.textContent='COPIED';},see);}catch(_){see();}}});
 crumb.addEventListener('click',e=>{if(e.target.closest('[data-k="all"]'))panel('all');});
 dbody.addEventListener('input',e=>{if(e.target.id!=='mkName')return;const x=S.pins.find(p=>p.id===open);if(x){x.n=e.target.value.slice(0,40);save();draw();}});
 $('pinBtn').hidden=false;$('pinBtn').onclick=()=>panel('all');
 $('close').addEventListener('click',()=>open=null);
 // drag a marker, or hold a spot on the map (or right-click) to drop one there
-let hold=0,lastDrop=0,drag=null;const drop=ll=>{if(CN.held==='quick')return;const x=add('note',[+ll.lng.toFixed(5),+ll.lat.toFixed(5)]);if(x){navigator.vibrate&&navigator.vibrate(15);panel(x.id);}};
+let hold=0,lastDrop=0,drag=null;const drop=(ll,touch)=>{if(touch&&crew&&CN.point)return CN.point(ll);if(CN.held==='quick')return;const x=add('note',[+ll.lng.toFixed(5),+ll.lat.toFixed(5)]);if(x){navigator.vibrate&&navigator.vibrate(15);panel(x.id);}};
 const under=(pt,r)=>{const f=map.queryRenderedFeatures([[pt.x-r,pt.y-r],[pt.x+r,pt.y+r]],{layers:['mine']});return f.length?f[0].properties.id:null;};
 const where=id=>S.crew[id]||(S.pins.find(x=>x.id===id)||{}).p;
 function grab(e,r){const id=under(e.point,r);if(!id)return false;const a=map.project(where(id));drag={id,dx:a.x-e.point.x,dy:a.y-e.point.y,x:e.point.x,y:e.point.y,on:false,p:null};e.preventDefault();return true;}
@@ -124,11 +132,11 @@ function pull(e){if(!drag)return;if(!drag.on&&Math.hypot(e.point.x-drag.x,e.poin
 function letGo(){if(!drag)return;const d=drag;drag=null;map.getCanvas().style.cursor='';if(!d.on||!d.p)return;CN.justDragged=Date.now();if(S.crew[d.id])S.crew[d.id]=d.p;else{const x=S.pins.find(x=>x.id===d.id);if(x)x.p=d.p;}save();draw();if(open===d.id||open==='all')panel(open);CN.route&&CN.route.moved(d.id);}
 map.on('mousedown',e=>{if(e.originalEvent.button===0)grab(e,2);});map.on('mousemove',pull);window.addEventListener('mouseup',letGo);
 map.on('mouseenter','mine',()=>{if(!drag)map.getCanvas().style.cursor='grab';});map.on('mouseleave','mine',()=>{if(!drag)map.getCanvas().style.cursor='';});
-map.on('contextmenu',e=>{clearTimeout(hold);if(Date.now()-lastDrop<900)return;lastDrop=Date.now();drop(e.lngLat);});
-map.on('touchstart',e=>{clearTimeout(hold);if(e.originalEvent.touches.length!==1){drag=null;return;}if(grab(e,9))return;hold=setTimeout(()=>{if(Date.now()-lastDrop<900)return;lastDrop=Date.now();drop(e.lngLat);},600);});
+map.on('contextmenu',e=>{clearTimeout(hold);if(Date.now()-lastDrop<900)return;lastDrop=Date.now();drop(e.lngLat,e.originalEvent&&e.originalEvent.pointerType==='touch');});
+map.on('touchstart',e=>{clearTimeout(hold);if(e.originalEvent.touches.length!==1){drag=null;return;}if(grab(e,9))return;hold=setTimeout(()=>{if(Date.now()-lastDrop<900)return;lastDrop=Date.now();drop(e.lngLat,true);},600);});
 map.on('touchmove',e=>{clearTimeout(hold);if(drag&&e.originalEvent.touches.length===1){e.preventDefault();pull(e);}});map.on('touchend',letGo);
 ['touchend','touchcancel','dragstart','zoomstart'].forEach(k=>map.on(k,()=>clearTimeout(hold)));
-CN.markers={points:()=>[...D.homes.filter(h=>S.crew[h.id]).map(h=>({id:h.id,name:h.pc+', on the map',lon:S.crew[h.id][0],lat:S.crew[h.id][1]})),...S.pins.map(p=>({id:p.id,name:pinName(p),lon:p.p[0],lat:p.p[1]}))],add,open:show,all:()=>S,link};
+CN.markers={points:()=>[...D.homes.filter(h=>S.crew[h.id]).map(h=>({id:h.id,name:h.pc+', on the map',lon:S.crew[h.id][0],lat:S.crew[h.id][1]})),...S.pins.map(p=>({id:p.id,name:pinName(p),lon:p.p[0],lat:p.p[1]}))],add,open:show,edit:panel,all:()=>S,link,types:TYPES,share:shareCrew,nameOf:id=>{const x=S.pins.find(p=>p.id===id);return x?pinName(x):'';},card:()=>open&&open!=='all'&&where(open)?{id:open,pin:S.pins.find(p=>p.id===open)||null,may:may(open),by:crew&&byOf(open)?crew.name(byOf(open)):'',near:CN.short(where(open))}:null};
 function fromLink(){const m=(location.hash||'').match(/^#markers=([\w-]+)/);if(!m||m[1].length>8000)return;try{const o=clean(JSON.parse(decodeURIComponent(escape(atob(m[1].replace(/-/g,'+').replace(/_/g,'/'))))));if(o.pins.length||Object.keys(o.crew).length){offer=o;panel('all');}}catch(_){}}
 draw();fromLink();window.addEventListener('hashchange',fromLink);
 };

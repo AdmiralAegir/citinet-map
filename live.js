@@ -1,6 +1,7 @@
 /* The line between this map and a page that holds it in a frame (?cn=window, or ?cn=quick for a low strip, see quick.js). On its own the map never loads this file.
    The map stays its own app: it only answers a few messages, {cn:1, t:'...'}, and leaves out every one it doesn't know.
-   From the page: hello {slot:[w,h]}, show {on}, focus {kind,id}, bench {three}. To the page: here, ready {ms,slot}, slot {slot}, full {kind,id}, bench {...}. */
+   From the page: hello {slot:[w,h]}, show {on}, focus {kind,id}, bench {three}, and what the crew shares (share.js).
+   To the page: here, ready {ms,slot}, slot {slot}, full {kind,id}, bench {...}. */
 window.CITINET_LIVE=function(CN){
 "use strict";
 const {map}=CN,page=window.parent,V=1;let home=null,room=null;
@@ -14,8 +15,8 @@ ON.hello=m=>{const [w,h]=Array.isArray(m.slot)?m.slot.map(Number):[0,0];room?.re
   if(w>0&&w<400&&h>0&&h<60&&!CN.spot){room=document.createElement('div');room.style.cssText=`flex:none;width:${w}px;height:${h}px`;document.querySelector('.top .brand').after(room);}
   say('ready',{ms:Math.round(performance.now()),slot:spot()});};
 addEventListener('resize',()=>{if(room||CN.spot)say('slot',{slot:spot()});});
-// out of sight: nothing has to move
-ON.show=m=>{CN.asleep=m.on===false;if(!CN.asleep)map.triggerRepaint();};
+// out of sight: nothing has to move. What came in meanwhile happens when you look again
+ON.show=m=>{CN.asleep=m.on===false;if(CN.asleep)return;map.triggerRepaint();const f=CN.onWake;CN.onWake=null;f&&f();};
 
 /* how well this device draws the map: a slow turn over the city, every frame timed */
 let had=null;const wait=ms=>new Promise(ok=>setTimeout(ok,ms));
@@ -36,7 +37,7 @@ ON.bench=async m=>{const t0=performance.now();let ok=true;try{had??=!CN.phone&&l
 
 // the page can ask for one place, zone or landmark
 ON.focus=m=>{if(['place','mark','district','rumor'].includes(m.kind)&&typeof m.id==='string')CN.select(m.kind,m.id,true);};
-if(CN.held==='quick')window.CITINET_QUICK(CN);
+if(CN.held==='quick')window.CITINET_QUICK(CN);window.CITINET_SHARE(CN);
 
 addEventListener('message',e=>{const m=e.data;if(e.source!==page||!m||m.cn!==V||typeof m.t!=='string')return;
   if(m.t==='hello'&&!home&&/^https?:/.test(e.origin))home=e.origin;if(e.origin!==home||!Object.hasOwn(ON,m.t))return;

@@ -30,6 +30,7 @@ The player-facing city map for Cyberpunk NYC, built to be embedded in the CitiNe
 | `roads.js`, `routes.js` | The route network, and the route planner (speeds and waits at the top of `routes.js`) | Rarely |
 | `img/` | Zone logos: `logo-<zone>.webp` on the map, `logo-<zone>-detail.webp` in the side panel | Replace a file to change a logo |
 | `live.js` | The line to a page that holds the map in a frame (`?cn=window`). Not used when the map is opened on its own | No |
+| `share.js`, `share.css` | Pointing, markers and one route shared through the page that holds the map. Opened on its own, the map keeps markers on your device as before | No |
 | `quick.js`, `quick.css` | The same map as a low strip inside a page (`?cn=quick`) | No |
 | `fonts.js` | Map label fonts (Rajdhani, Share Tech Mono) | No |
 | `lib/` | MapLibre, the open-source map engine (BSD licence) | No |

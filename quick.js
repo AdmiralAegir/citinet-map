@@ -35,7 +35,9 @@ B.addEventListener('click',e=>{const d=e.target.closest('[data-d]'),z=e.target.c
 /* ---------- what you picked: the top of its record, small ---------- */
 let was=null;const card=$('#qC');
 const plain=s=>{const n=$(s,dbody);return n?n.textContent.trim():'';};
-function draw(){was=null;const own=!drawer.classList.contains('on')||$('.rt,.mkp',dbody)||!$('h2',dbody);if(own){card.hidden=true;return;}
+const pinCard=c=>{const t=c.pin&&CN.markers.types[c.pin.t],h=!c.pin&&D.homes.find(h=>h.id===c.id);card.style.setProperty('--z',t?t[1]:h?h.color:'');
+  card.innerHTML=`<div><button class="q-x" aria-label="Close">${svg('x')}</button><small>${esc(t?t[0][0]+t[0].slice(1).toLowerCase():'Crew')}${c.by?`, placed by ${esc(c.by)}`:''}</small>${t?`<input class="q-n" maxlength="40" value="${esc(c.pin.n)}" placeholder="Give it a name" aria-label="Name of this marker">`:`<b>${esc(h.pc)}</b>`}<p>${esc(c.near)}</p><div class="q-a"><button class="m" data-c="go">Route here</button>${c.may?'<button data-c="del">Remove</button>':''}</div></div>`;card.hidden=false;};
+function draw(){was=null;const mk=drawer.classList.contains('on')&&$('.mkp',dbody)&&CN.markers.card&&CN.markers.card();if(mk){if(!card.contains(document.activeElement)||document.activeElement.tagName!=='INPUT')pinCard(mk);return;}const own=!drawer.classList.contains('on')||$('.rt,.mkp',dbody)||!$('h2',dbody);if(own){card.hidden=true;return;}
   const s=CN.selected(),d=s&&D.districts[s.kind==='district'?s.id:([...D.places,...D.landmarks,...D.homes,...D.rumors].find(x=>x.id===s.id)||{}).district],kind=($('.kicker',dbody)||{firstChild:null}).firstChild;
   const go=$('[data-b="to"],[data-route^="to>"]',dbody),word=(kind&&kind.textContent||'').trim().toLowerCase();
   card.style.setProperty('--z',d?d.color:'');card.innerHTML=`<div><button class="q-x" aria-label="Close">${svg('x')}</button><small>${esc([d&&s.kind!=='district'?d.name:'',word&&word[0].toUpperCase()+word.slice(1)].filter(Boolean).join(', '))}</small><b>${esc(plain('h2'))}</b><p>${esc(plain('.tagline')||plain('.ptext')||plain('.street-word'))}</p><div class="q-a">${go?'<button class="m" data-c="go">Route here</button>':''}${(CN.cardMore||[]).map(f=>f()).join('')}${s&&s.kind!=='home'?'<button data-c="full">Full record</button>':''}</div></div>`;card.hidden=false;}
@@ -43,15 +45,19 @@ CN.opened=()=>{was??=setTimeout(draw,0);};
 new MutationObserver(CN.opened).observe(drawer,{attributes:true,attributeFilter:['class']});
 card.onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.classList.contains('q-x'))return CN.closeDrawer();
   if(b.dataset.c==='go'){const g=$('[data-b="to"],[data-route^="to>"]',dbody);if(g&&CN.route){if(!CN.route.now().from&&home)CN.route.start(home);g.click();}}
+  if(b.dataset.c==='del'){const g=$('[data-k="del"],[data-k="home"]',dbody);g&&g.click();CN.closeDrawer();}
   if(b.dataset.c==='full'){const s=CN.selected();if(s)CN.say('full',{kind:s.kind,id:s.id});}};
 
-/* ---------- your route ---------- */
+card.addEventListener('input',e=>{const i=$('#mkName',dbody);if(i&&e.target.classList.contains('q-n')){i.value=e.target.value;i.dispatchEvent(new Event('input',{bubbles:true}));}});
+card.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.classList.contains('q-n'))e.target.blur();});
+
+/* ---------- your route, or the one the crew shares ---------- */
 let home=null;const strip=$('#qR'),M=[['car','Car'],['transit','Transit'],['walk','On foot'],['av','AV']];
-CN.strip=()=>{const r=CN.route&&CN.route.now(),on=!!(r&&(r.from||r.to));return on&&r;};
-CN.routed=()=>{const r=CN.strip();B.classList.toggle('q-way',!!r);CN.room.top=r?78:24;strip.hidden=!r;if(r){const e=(w,l,p)=>`<button class="q-e${p?'':' none'}" data-e="${w}" title="Choose another place"><i>${l}</i><span>${esc(p||(w==='from'?'Where from?':'Where to?'))}</span></button>`;
+CN.strip=()=>{const r=CN.route&&CN.route.now(),on=!!(r&&(r.from||r.to));return on?r:CN.crewWay?{crew:CN.crewWay}:null;};
+CN.routed=()=>{const r=CN.strip();B.classList.toggle('q-way',!!r);CN.room.top=r?78:24;strip.hidden=!r;if(r&&r.crew){strip.style.setProperty('--k',r.crew.color);strip.innerHTML=CN.crewStrip(r.crew);}else if(r){const e=(w,l,p)=>`<button class="q-e${p?'':' none'}" data-e="${w}" title="Choose another place"><i>${l}</i><span>${esc(p||(w==='from'?'Where from?':'Where to?'))}</span></button>`;
   strip.style.setProperty('--k','#ffc94d');strip.innerHTML=`<span class="who"><small>Only you see this</small><b>Your route</b></span>${e('from','A',r.from)}${svg('to')}${e('to','B',r.to)}${r.busy?'<span class="n"><em>Working it out</em></span>':r.time?`<span class="q-sg">${M.map(([m,n])=>`<button data-m="${m}" aria-pressed="${m===r.mode}"${r.can.includes(m)?'':' disabled'}>${n}</button>`).join('')}</span><span class="n"><b>${r.dist}</b><b>${r.time}</b>${r.extra?`<em>incl. checkpoint +${r.extra} min</em>`:''}</span>`:r.from&&r.to?'<span class="n"><em>No route found</em></span>':''}<span class="gap"></span>${(CN.stripMore||[]).map(f=>f(r)).join('')}<button data-e="clear">Clear</button>`;}
   size();};
-strip.onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.m)return CN.route.mode(b.dataset.m);if(b.dataset.e==='clear'){seek(false);return CN.route.clear();}if(b.dataset.e)seek(true,b.dataset.e);};
+strip.onclick=e=>{const b=e.target.closest('button');if(!b||b.dataset.sh)return;if(b.dataset.m)return CN.route.mode(b.dataset.m);if(b.dataset.e==='clear'){seek(false);return CN.route.clear();}if(b.dataset.e)seek(true,b.dataset.e);};
 let high='';const size=()=>{const h=B.className.includes('q-way')+innerHeight;if(h!==high){high=h;map.resize();}};
 CN.room={top:24,bottom:24,left:30,right:60};
 
