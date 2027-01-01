@@ -231,12 +231,12 @@ function set(v,move,keep=true){on=v;btn.setAttribute('aria-pressed',String(v));T
   KEEP.forEach(([l,prop,val])=>map.setPaintProperty(l,prop,v&&streets?fade(val,l):val));
   map.setMaxPitch(v?65:0.01);map.setVerticalFieldOfView(v?(innerWidth<innerHeight?32:28):36.87);CN.look&&CN.look();if(move){const tilt=()=>map.easeTo({pitch:CN.pitch(),bearing:CN.bearing(),duration:700});map.isMoving()?map.once('moveend',tilt):tilt();}if(keep)try{localStorage.setItem('cn-3d-night',v?'1':'0');}catch(_){}
   map.dragRotate[v?'enable':'disable']();map.touchPitch[v?'enable':'disable']();map.touchZoomRotate[v?'enableRotation':'disableRotation']();}
-btn.hidden=false;btn.onclick=()=>set(!on,true);
+btn.hidden=false;btn.onclick=()=>set(!on,true);const own=CN.held!=='quick';// the strip in a page chooses 3D per opening, and never keeps it
 /* stage 0: buildings, 1: also the streets, 2: also everything small. See pace() in index.html */
 CN.most=CN.light>1?0:CN.light?1:2;CN.stage=0;CN.setStage=n=>{const was=streets;CN.stage=n;T.layer.bare=n<1;T.layer.lite=n<2;streets=n>0&&laid;if(was!==streets)set(on,false,false);try{n?localStorage.setItem('cn-stage',n):localStorage.removeItem('cn-stage');}catch(_){}CN.around&&CN.around();map.triggerRepaint();};
-let want=true;try{want=localStorage.getItem('cn-3d-night')!=='0';}catch(_){}
+let want=true;try{want=!own||localStorage.getItem('cn-3d-night')!=='0';}catch(_){}
 if(CN.light>4)want=false;T.layer.few=CN.light>3;
-CN.setStage(CN.phone?0:CN.most);set(want,want,CN.light<5);
+CN.setStage(CN.phone?0:CN.most);set(want,want,own&&CN.light<5);
 btn.addEventListener('click',()=>{try{if(on&&CN.light>4)localStorage.setItem('cn-less',4);}catch(_){}});// asked for the buildings back: start with them next time too
 if(CN.light){const c=document.getElementById('modechip');if(c){c.textContent=['','FEWER DETAILS AFTER A CRASH','BUILDINGS ONLY AFTER A CRASH','BUILDINGS ONLY AFTER A CRASH','LARGE BUILDINGS ONLY AFTER A CRASH','FLAT MAP AFTER A CRASH · 3D IS UNDER LAYERS'][CN.light];c.classList.add('on');setTimeout(()=>c.classList.remove('on'),6000);}}
 CN.set3D=set;CN.look&&CN.look();

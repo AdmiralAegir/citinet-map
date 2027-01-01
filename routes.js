@@ -88,7 +88,7 @@ const mins=t=>{const m=Math.max(1,Math.round(t/60));return m<60?m+' min':Math.fl
 const dist=d=>d<950?Math.round(d/50)*50+' m':(d/1000).toFixed(1)+' km';
 const FULL={AV:'AVENUE',ST:'STREET',PL:'PLACE',RD:'ROAD',DR:'DRIVE',BLVD:'BOULEVARD',PKWY:'PARKWAY',EXPY:'EXPRESSWAY',BRG:'BRIDGE',SQ:'SQUARE',LN:'LANE',CT:'COURT',HWY:'HIGHWAY'};
 const nice=n=>n.replace(/\s+/g,' ').split(' ').map((w,i)=>i&&FULL[w]?FULL[w]:w).join(' ').toLowerCase().replace(/\b[a-z]/g,c=>c.toUpperCase());
-function draw(){const r=res[mode];map.getSource('route').setData({type:'FeatureCollection',features:r?r.segs.map(s=>({type:'Feature',properties:{c:mode==='transit'&&!s.dash?s.c:'#ffc94d',dash:s.dash?1:0},geometry:{type:'LineString',coordinates:s.pts.map(ll)}})):[]});
+function draw(){const r=res[mode];map.getSource('route').setData({type:'FeatureCollection',features:r?r.segs.map(s=>({type:'Feature',properties:{c:mode==='transit'&&!s.dash?s.c:CN.wayColor||'#ffc94d',dash:s.dash?1:0},geometry:{type:'LineString',coordinates:s.pts.map(ll)}})):[]});
   const HOW={car:'BY CAR',transit:'BY TRANSIT',walk:'ON FOOT',av:'BY AV'};
   if(CN.showRoute)CN.showRoute(r?{pts:r.segs.flatMap(s=>s.pts.map(ll)),time:mins(r.t),dist:dist(r.d).toUpperCase(),how:HOW[mode],start:from,end:to,gates:r.checks.map(c=>({at:gate(r.segs,c),min:c.minutes})).filter(g=>g.at)}:null);
   chip();}
@@ -116,7 +116,8 @@ function steps(r){const row=(c,k,n,m)=>`<div class="rstep" style="--c:${c}"><i>$
   const L=[];r.legs.forEach(([n,d])=>{const l=L[L.length-1];if(l&&l[0]===n)l[1]+=d;else if(d<90&&l)l[1]+=d;else L.push([n,d]);});
   return L.map(([n,d],i)=>row(MODES[mode][1],i?'THEN':'START',n==='UNNAMED ST'?'Service road':nice(n),dist(d))).join('');}
 function passes(r){if(mode==='transit'||!CN.passes)return '';const l=CN.passes(r.segs,ll,from,to,mode==='walk'?260:450);return l.length?`<div class="list"><h5>YOU PASS</h5><div class="find">${l.map(m=>`<a data-mark="${m.id}">${esc(m.name)}</a>`).join(', then ')}</div></div>`:'';}
-function panel(){CN.reset();crumb.textContent='CITINET::ROUTE';const r=res[mode];
+let busy=false;
+function panel(){CN.routed&&CN.routed();CN.reset();crumb.textContent='CITINET::ROUTE';const r=res[mode];
   dbody.innerHTML=`<div class="rt"><h2>Plan a route</h2>
   ${[['from','A',from,'Where from?'],['to','B',to,'Where to?']].map(([w,l,p,t])=>`<label class="rsel${slot===w&&!(from&&to)?' act':''}"><b>${l}</b><input data-end="${w}" value="${p?esc(p.name):''}" placeholder="${t}" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" aria-label="${t}"></label>`).join('')}<div id="rPick">${pickList()}</div>
   ${from||to?`<div class="actions"><button class="btn" data-r="swap">SWAP</button><button class="btn" data-r="time">${time==='day'?'BY DAY':'BY NIGHT'}</button><button class="btn" data-r="clear">CLEAR</button></div>`:''}
@@ -124,9 +125,9 @@ function panel(){CN.reset();crumb.textContent='CITINET::ROUTE';const r=res[mode]
   <div class="rsum">${dist(r.d)}<span>${r.zones.map(z=>`<b style="color:${D.districts[z].color}">${esc(D.districts[z].name)}</b>`).join(' › ')}</span></div>
   ${r.checks.map(c=>`<div class="street-word"><small>CHECKPOINT · +${c.minutes} MIN</small>${esc(c.name)}</div>`).join('')}${passes(r)}<div class="list"><h5>THE WAY THERE</h5>${steps(r)}</div>`:from&&to?'<div class="empty">No route found.</div>':''}</div></div>`;
   dbody.scrollTop=0;openDrawer();chip();}
-async function update(){panel();if(!from||!to){res={};draw();return;}document.getElementById('rOut').innerHTML='<div class="empty">CALCULATING ROUTE</div>';
-  try{await load();}catch(e){document.getElementById('rOut').innerHTML='<div class="empty">The route data did not load. Check your connection and try again.</div>';loading=null;return;}
-  await new Promise(r=>setTimeout(r,20));plan();draw();panel();fit();}
+async function update(){busy=!!(from&&to);panel();if(!from||!to){res={};draw();return;}document.getElementById('rOut').innerHTML='<div class="empty">CALCULATING ROUTE</div>';
+  try{await load();}catch(e){document.getElementById('rOut').innerHTML='<div class="empty">The route data did not load. Check your connection and try again.</div>';loading=null;busy=false;CN.routed&&CN.routed();return;}
+  await new Promise(r=>setTimeout(r,20));plan();busy=false;draw();panel();fit();}
 dbody.addEventListener('focusin',e=>{const w=e.target.dataset.end;if(!w)return;slot=w;typed='';picking=null;e.target.select();dbody.querySelectorAll('.rsel').forEach(l=>l.classList.toggle('act',l.contains(e.target)));document.getElementById('rPick').innerHTML=quick();});
 dbody.addEventListener('input',e=>{if(!e.target.dataset.end)return;typed=e.target.value;document.getElementById('rPick').innerHTML=typed.trim()?found():quick();});
 dbody.addEventListener('keydown',e=>{if(e.key!=='Enter'||!e.target.dataset.end)return;const f=dbody.querySelector('.rfound [data-pick]');if(f){e.preventDefault();setEnd(f.dataset.pick);}});
@@ -157,5 +158,7 @@ drawer.addEventListener('click',async e=>{const t=e.target.closest('[data-crew]'
     const pts=[{pts:r.pts}],f=from,g=to;from={lon:p[0],lat:p[1]};to={lon,lat};const cs=checks(crossed(pts),false);from=f;to=g;return {h,p,t:r.t+RULES.cab+cs.reduce((s,c)=>s+c.minutes*60,0),how:'by car'};}).sort((a,b)=>a.t-b.t);
   if(!out.isConnected)return;const last=rows[rows.length-1];
   out.innerHTML=`<small>TIME FOR THE CREW, ${time==='day'?'DAYTIME':'AT NIGHT'}</small>${rows.map(r=>`<div class="crow" style="--c:${r.h.color}"><b>${esc(r.h.pc)}</b><span>${on[r.h.id]?'from marker':'from home'}, ${r.how}</span><em>${r.t<1e9?mins(r.t):'no road'}</em></div>`).join('')}${last.t<1e9?`<div class="note">Everyone is there after ${mins(last.t)}. ${esc(last.h.pc)} is last.</div>`:''}`;});
-CN.route={set:(a,b)=>{from=find(a);to=find(b);update();},redraw:()=>{if(res[mode])draw();},to:p=>{to=p;update();},moved:async id=>{if(!(from&&from.id===id)&&!(to&&to.id===id))return;if(from&&from.id===id)from=find(id);if(to&&to.id===id)to=find(id);if(!from||!to)return;await load();plan();draw();if(dbody.querySelector('.rt'))panel();},plan:async(a,b,m,t)=>{from=find(a);to=find(b);if(m)mode=m;if(t)time=t;await update();return Object.fromEntries(Object.entries(res).map(([k,r])=>[k,[mins(r.t),dist(r.d),r.zones.join('>'),r.steps?r.steps.map(s=>s.k+' '+s.n+' '+mins(s.t)).join(' | '):'']]));}};
+CN.route={now:()=>{const r=res[mode];return {from:from&&from.name,to:to&&to.name,mode,busy,can:Object.keys(res),...(r?{time:mins(r.t),dist:dist(r.d),extra:r.checks.reduce((n,c)=>n+c.minutes,0)}:{})};},
+  end:(w,id)=>{const p=typeof id==='string'?find(id):id;if(!p)return;if(w==='from')from=p;else to=p;slot=from?'to':'from';update();},start:id=>{from=find(id)||null;},mode:m=>{if(!res[m])return;mode=m;draw();panel();fit();},clear:()=>{from=to=picking=null;slot='from';typed='';res={};draw();panel();CN.closeDrawer();},
+  set:(a,b)=>{from=find(a);to=find(b);update();},redraw:()=>{if(res[mode])draw();},to:p=>{to=p;update();},moved:async id=>{if(!(from&&from.id===id)&&!(to&&to.id===id))return;if(from&&from.id===id)from=find(id);if(to&&to.id===id)to=find(id);if(!from||!to)return;await load();plan();draw();if(dbody.querySelector('.rt'))panel();},plan:async(a,b,m,t)=>{from=find(a);to=find(b);if(m)mode=m;if(t)time=t;await update();return Object.fromEntries(Object.entries(res).map(([k,r])=>[k,[mins(r.t),dist(r.d),r.zones.join('>'),r.steps?r.steps.map(s=>s.k+' '+s.n+' '+mins(s.t)).join(' | '):'']]));}};
 };

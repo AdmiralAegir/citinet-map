@@ -333,7 +333,8 @@ const CORE_C=innerWidth<=700?[-73.984,40.722]:[-73.972,40.712];
 function coreZoom(){const h=Math.max(300,innerHeight-80);return Math.min(12.6,Math.log2(118600*h/19500)+.35);}
 const embedded=!/claude/.test(location.hostname)&&(()=>{try{return window.self!==window.top;}catch(e){return true;}})();
 // a page that works with this map says so in the address; live.js then keeps the line open
-const held=embedded&&/[?&]cn=window\b/.test(location.search)?'window':'';
+const held=embedded&&(location.search.match(/[?&]cn=(window|quick)\b/)||[])[1]||'';
+if(held==='quick'){document.body.classList.add('quick');document.head.insertAdjacentHTML('beforeend','<link rel="stylesheet" href="quick.css">');}
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const $=id=>document.getElementById(id);
 
@@ -436,8 +437,11 @@ let map;
    1 no small details, 2 no 3D streets, 3 fewer pixels, 4 only the larger buildings, 5 the flat map. Every hour it gets one step back */
 const store={get(k){try{return +localStorage.getItem(k)||0;}catch(_){return 0;}},set(k,v){try{v?localStorage.setItem(k,v):localStorage.removeItem(k);}catch(_){}}};
 const crashed=()=>{store.set('cn-less',Math.min(5,Math.max(store.get('cn-less')+1,3-store.get('cn-stage'))));store.set('cn-less-at',Date.now());};
-{const t=store.get('cn-on');if(t&&Date.now()-t<3e5)crashed();else if(store.get('cn-less')){const h=Math.floor((Date.now()-store.get('cn-less-at'))/36e5);if(h){store.set('cn-less',Math.max(0,store.get('cn-less')-h));store.set('cn-less-at',Date.now());}}
- const alive=()=>store.set('cn-on',document.hidden?0:Date.now());alive();setInterval(alive,5e3);document.addEventListener('visibilitychange',alive);addEventListener('pagehide',()=>store.set('cn-on',0));}
+/* one note per page: two open maps don't take each other for a crash. This tab's own note, or an old one nobody keeps up, is one */
+const NOTE='cn-on:'+(()=>{try{const k='cn-id'+held;let i=sessionStorage.getItem(k);if(!i)sessionStorage.setItem(k,i=Math.random().toString(36).slice(2,8));return i;}catch(_){return 'x';}})();
+const fell=()=>{const t=store.get(NOTE);let bad=!!t&&Date.now()-t<3e5;try{Object.keys(localStorage).filter(k=>k.startsWith('cn-on:')&&k!==NOTE).forEach(k=>{const old=Date.now()-store.get(k);if(old<15e3)return;if(old<3e5)bad=true;localStorage.removeItem(k);});}catch(_){}return bad;};
+{if(fell())crashed();else if(store.get('cn-less')){const h=Math.floor((Date.now()-store.get('cn-less-at'))/36e5);if(h){store.set('cn-less',Math.max(0,store.get('cn-less')-h));store.set('cn-less-at',Date.now());}}
+ const alive=()=>store.set(NOTE,document.hidden?0:Date.now());alive();setInterval(alive,5e3);document.addEventListener('visibilitychange',alive);addEventListener('pagehide',()=>store.set(NOTE,0));}
 const LIGHT=store.get('cn-less'),PHONE=matchMedia('(pointer:coarse)').matches||innerWidth<=700;
 try{map=new maplibregl.Map({
   container:'map', canvasContextAttributes:{antialias:devicePixelRatio<2}, pixelRatio:Math.min(devicePixelRatio||1,LIGHT>3?1:LIGHT>2?1.25:LIGHT?1.5:2), bearing:BEARING, center:CORE_C, zoom:coreZoom(),
@@ -530,20 +534,20 @@ map.on('load',async()=>{
 
 /* ---------- 3D city and routes: separate files, loaded once the map is up ---------- */
 
-map.getCanvas().addEventListener('webglcontextlost',()=>{crashed();store.set('cn-on',0);setTimeout(()=>location.reload(),300);});
+map.getCanvas().addEventListener('webglcontextlost',()=>{crashed();store.set(NOTE,0);setTimeout(()=>location.reload(),300);});
 function addExtras(){
-  CN.TXT=TXT;CN.drawPins=drawPins;Object.assign(CN,{visible:pad,select,togglePop,openDrawer,pad:padFit,drawer,dbody,crumb,reset:()=>{clearSel();setHash('');}});window.__cn=CN;CN.selected=()=>cur;map.on('rotate',()=>document.body.classList.toggle('turned',Math.abs(((map.getBearing()-(CN.bearing?CN.bearing():BEARING))%360+540)%360-180)>4));
+  CN.TXT=TXT;CN.drawPins=drawPins;Object.assign(CN,{visible:pad,select,togglePop,openDrawer,closeDrawer,pad:padFit,drawer,dbody,crumb,reset:()=>{clearSel();setHash('');}});window.__cn=CN;CN.selected=()=>cur;map.on('rotate',()=>document.body.classList.toggle('turned',Math.abs(((map.getBearing()-(CN.bearing?CN.bearing():BEARING))%360+540)%360-180)>4));
   const js=u=>new Promise((ok,no)=>{const e=document.createElement('script');e.src=u;e.onload=ok;e.onerror=no;document.head.appendChild(e);});
   js('guide.js').then(()=>{window.CITINET_GUIDE(CN);if(cur&&['place','mark'].includes(cur.kind))select(cur.kind,cur.id,false);return js('routes.js');}).then(()=>{window.CITINET_ROUTES(CN);$('routeBtn').hidden=false;document.body.classList.add('has-routes');}).catch(e=>console.warn('CitiNet: routes off',e));
   // the flat city first, then the 3D one. A phone keeps the flat map until somebody asks for 3D: that saves it a lot of work
   const three=()=>three.busy||(three.busy=Promise.all([js('structures.js'),js('night.js')]).catch(()=>{}).then(()=>Promise.all([js('render3d.js'),js('ground3d.js'),js('city3d.js')])).then(()=>{window.CITINET_3D(CN);CN.ready3D&&CN.ready3D();}).catch(e=>console.warn('CitiNet: 3D off',e)));
   const wants=()=>{try{return localStorage.getItem('cn-3d-night')==='1';}catch(_){return false;}};
-  const line=()=>{if(held)js('live.js').then(()=>window.CITINET_LIVE(CN)).catch(e=>console.warn('CitiNet: no line to the page',e));};
+  const line=()=>{if(held)js('live.js').then(()=>held==='quick'?js('quick.js'):0).then(()=>window.CITINET_LIVE(CN)).catch(e=>console.warn('CitiNet: no line to the page',e));};
   CN.pitch=z=>CN.is3D&&CN.is3D()&&(z||map.getZoom())>10.9?50:0;CN.bearing=()=>BEARING;// simple ones, until focus.js brings its own
   js('buildings.js').then(()=>Promise.all([js('boxes.js'),js('structures.js').catch(()=>{})])).then(()=>{window.CITINET_BOXES(CN);return js('atlas.js');}).then(()=>window.CITINET_ATLAS(CN)).catch(e=>console.warn('CitiNet: atlas off',e))
     .then(()=>js('focus.js')).then(()=>window.CITINET_FOCUS(CN)).catch(e=>console.warn('CitiNet: focus off',e))
     .then(()=>js('register.js')).then(()=>window.CITINET_REGISTER(CN)).catch(e=>console.warn('CitiNet: names off',e))
-    .then(()=>{line();if(cur&&['place','mark'].includes(cur.kind))frameOn(cur.id);if(CN.origin&&(!PHONE||wants()&&LIGHT<5))return three();const b=$('b3d');b.hidden=!CN.origin;b.onclick=()=>{b.onclick=null;b.disabled=true;try{localStorage.setItem('cn-3d-night','1');}catch(_){}three().finally(()=>b.disabled=false);};});
+    .then(()=>{line();if(cur&&['place','mark'].includes(cur.kind))frameOn(cur.id);CN.three=three;if(CN.origin&&held!=='quick'&&(!PHONE||wants()&&LIGHT<5))return three();const b=$('b3d');b.hidden=!CN.origin;b.onclick=()=>{b.onclick=null;b.disabled=true;try{localStorage.setItem('cn-3d-night','1');}catch(_){}three().finally(()=>b.disabled=false);};});
 }
 
 /* ---------- interactions ---------- */
@@ -583,7 +587,7 @@ function wireInteractions(){
 const tilt=zm=>CN.pitch?CN.pitch(zm):0;
 // go and look at one spot, turned with the streets that run there
 function goTo(ll,zm){map.easeTo({center:ll,zoom:zm,bearing:CN.bearing?CN.bearing(ll,zm):BEARING,pitch:tilt(zm),padding:pad()});}
-function pad(){const open=$('drawer').classList.contains('on');if(open&&innerWidth<=700)return {top:60,bottom:Math.round(innerHeight*.58)+10,left:20,right:20};return {top:70,bottom:innerWidth<=700?80:30,left:30,right:open?400:30};}
+function pad(){if(CN.room)return CN.room;const open=$('drawer').classList.contains('on');if(open&&innerWidth<=700)return {top:60,bottom:Math.round(innerHeight*.58)+10,left:20,right:20};return {top:70,bottom:innerWidth<=700?80:30,left:30,right:open?400:30};}
 
 // fitBounds adds its padding to what the last move left behind, so ask only for the difference
 function padFit(){const p=pad(),q=map.getPadding();return {top:p.top-q.top,bottom:p.bottom-q.bottom,left:p.left-q.left,right:p.right-q.right};}
@@ -631,7 +635,7 @@ document.addEventListener('click',e=>{if(!e.target.closest('.pop,.tool,.here'))d
 
 /* ---------- drawer ---------- */
 const drawer=$('drawer'), dbody=$('dbody'), crumb=$('crumb');
-function openDrawer(){drawer.classList.add('on');$('indexBtn').setAttribute('aria-pressed','true');}
+function openDrawer(){drawer.classList.add('on');CN.opened&&CN.opened();$('indexBtn').setAttribute('aria-pressed','true');}
 function closeDrawer(){drawer.classList.remove('on','full');$('indexBtn').setAttribute('aria-pressed','false');clearSel();setHash('');}
 $('close').onclick=closeDrawer;
 {const h=$('dhead');let y0=null,dy=0,onLink=false;const phone=()=>innerWidth<=700;
@@ -648,7 +652,7 @@ const rowPlace=p=>{const d=D.districts[p.district]||{};return `<div class="row" 
 const rowMark=l=>`<div class="row" data-mark="${l.id}"><img src="${svgURL(markSVG(l.built==='new'?D.districts[l.district].color:'#f4ead2',l.built==='new'))}" alt="">${esc(l.name)}<span class="meta">${esc((D.districts[l.district]||{}).name||'')}</span></div>`;
 const whereBox=(p,id)=>{const t=CN.where&&CN.where(p.lon,p.lat,id);return t?`<div class="list"><h5>HOW TO FIND IT</h5><div class="find">${t}</div></div>`:'';};
 const rowTag=r=>`<div class="row" data-rumor="${r.id}" style="--c:#ffb347"><span class="sw"></span>${esc(r.name)}<span class="meta">TAG</span></div>`;
-function deepLink(kind,id){return location.href.split('#')[0]+'#'+(kind==='district'?'district':'loc')+'='+id;}
+function deepLink(kind,id){return location.origin+location.pathname+'#'+(kind==='district'?'district':'loc')+'='+id;}
 function actions(kind,id){let h='<div class="actions">';
   if(kind==='place'||kind==='home'||kind==='mark'){const rid=(kind==='home'?'home:':'')+id,at=kind==='home'?null:byId(kind==='mark'?D.landmarks:D.places,id);h+=`<button class="btn rbtn main" data-route="to>${esc(rid)}">ROUTE TO HERE</button><button class="btn rbtn" data-route="from>${esc(rid)}">FROM HERE</button>`;if(at)h+=`<button class="btn rbtn" data-crew="${at.lon},${at.lat}">TIME FOR THE CREW</button>`;}
   if(kind==='place')h+=`<button class="btn" data-star="${esc(id)}" aria-pressed="${stars.includes(id)}">${stars.includes(id)?'IN SIGHT ✓':'KEEP IN SIGHT'}</button>`;
@@ -666,6 +670,7 @@ function renderIndex(){
 }
 const LV={3:'HOME TURF',2:'STRONG',1:'PRESENT'};
 function select(kind,id,fly){
+  if(fly&&CN.grabbed&&CN.grabbed(kind,id))return;
   clearSel(); cur={kind,id}; let h='';if(fly)drawer.classList.remove('full');
   if(kind==='district'){const d=D.districts[id];if(!d)return;
     const inD=D.places.filter(p=>p.district===id).sort((a,b)=>b.pri-a.pri||a.name.localeCompare(b.name)), rs=D.rumors.filter(r=>r.district===id);
@@ -839,7 +844,7 @@ function applyFx(){
 /* ---------- hash & boot ---------- */
 // every record is a step back in the browser
 let goingBack=false;
-function setHash(h){const u=h?'#'+h:location.pathname+location.search;if(goingBack||(h?location.hash==='#'+h:!location.hash))return;try{history[h?'pushState':'replaceState'](null,'',u);}catch(_){}}
+function setHash(h){if(held)return;const u=h?'#'+h:location.pathname+location.search;if(goingBack||(h?location.hash==='#'+h:!location.hash))return;try{history[h?'pushState':'replaceState'](null,'',u);}catch(_){}}
 addEventListener('popstate',()=>{goingBack=true;try{if(location.hash)fromHash();else closeDrawer();}finally{goingBack=false;}});
 function fromHash(){
   const m=(location.hash||'').slice(1).match(/^(loc|district)=([\w-]+)/);
